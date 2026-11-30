@@ -7,6 +7,14 @@
 
 - [ ] **Custom-API (Port 58080) ohne Token-Prüfung** (Bericht 13 J-18): schreibende Endpunkte (`/payment`, `/order/adjust_*`) für jede IP der Firewall-Liste offen → IP-Liste für 58080 auf node1 (Stripe-Shop) beschränken (Änderung am JTL-Server: mit ecomdata, nach OK); DSB-Bewertung ergänzen
 
+## Rückmeldungen der Tester (Liste „Problemverfolgung“, Bericht 29)
+- [x] **Stufe 1 umgesetzt (30.11.2026, Shop 0.2.1, Admin 0.2.4, Contracts 1.2.0; lokal getestet, nicht deployt):** Nr. 5 Favicon, Nr. 6 `tel:`/`mailto:` (auch „/mailto“, „/tel“ und bloße Adresse/Nummer werden umgewandelt), Nr. 7 alte Mailadressen → sicherheit@meesenburg.de (Inhalte beim Speichern und per Worker, Wawi-Texte bei der Ausgabe) + Inhalte auf Kategorie-/Artikelseiten im Admin auffindbar (Suche nach Adresse, Link „Texte & Banner dieser Seite“ in der Mitarbeiter-Leiste), Nr. 8 fremde Links/PDFs im neuen Tab, Nr. 9 Kartenbilder gleich hoch
+- [x] Shop-Versionierung (30.11.2026): `Directory.Build.props` (0.2.1), Änderungen je Version in `src/Meesenburg.SiseShop.Web/ReleaseNotes/`, interne Seite `/intern/aenderungen` (nur Mitarbeiter/Tester, lokal alle), Version in jeder Rückmeldung
+- [ ] Liste „Problemverfolgung“: Spalten „Gemeldet in Version“ und „Behoben in Version“ anlegen (App kann es nach OK, `Feedback:Lists:Columns:Version` füllt „Gemeldet in“ automatisch)
+- [ ] Lokale Entra-Anmeldung: fester Port für den Shop im AppHost + Redirect-URI `http://localhost:<port>/signin-oidc` in „SiSe-Shop (Test)“ (AADSTS50011)
+- [ ] 30.11.2026: 9 Einträge (Nr. 5–13) geprüft, Plan in Bericht 29 – Stufen 2–4 offen. Stufe 1 (≈ 1 PT): Kopfzeilen-Links `tel:`/`mailto:` (Nr. 6), Kartenbilder (Nr. 9), fremde Links im neuen Tab (Nr. 8), Favicon (Nr. 5), `info@sn-24.de` in 13 Inhalten ersetzen (Nr. 7); Stufe 2 Smartphone (Nr. 11); Stufe 3 Gratisgeschenk + Startseite (Nr. 10, 12); Stufe 4 „Dateien“ für PDFs (Nr. 13)
+- [ ] Fragen ans Team: persönliche Mailadressen (`k.petersen@…`) in 2 Inhalten lassen? Shop-interne Links auch im neuen Tab? Favicon als SVG/≥ 512 px?
+
 ## Neues Backend (Bericht 14)
 
 - [x] Plan erstellt (09.10.2026): `analyse/14_plan_backend.md`
@@ -391,3 +399,11 @@
 - [x] Screenshot war zu klein (max. 42 % Höhe) und ohne Zoom → Dialog bis 1280 px, Zoom (−/+/Einpassen/100 %, Strg/⌘ + Mausrad), Markieren in jeder Stufe
 - [x] „Bild sieht falsch aus? Genau aufnehmen“: echtes Tab-Foto per getDisplayMedia (Browser fragt nach Freigabe) – html2canvas zeichnet fremde Bilder (alter Shop, Blob-Logo) und manche CSS nicht
 - [ ] „Genau aufnehmen“ im echten Browser mit Freigabe ausprobieren (nicht automatisiert getestet, braucht Klick auf „Teilen“)
+
+## Cookie-Einwilligung (Bericht 28, 27.11.2026)
+- [x] Entscheidung 27.11.: CookieFirst (wie meesenburg.com, Marketing pflegt), eigene Lösung bleibt per Schalter; GTM gewünscht – umgesetzt (Bericht 28 „Entscheidung und Umsetzung“)
+- [x] Google Fonts selbst ausgeliefert (27.11.)
+- [x] Einwilligungsprotokoll, Cookie-Liste/Cookie-Richtlinie, Zwei-Klick-Videos, Fußzeilen-Knopf, Banner v2, GTM nach Einwilligung (27.11.)
+- [ ] Marketing: Domain shop-test.meesenburg-service.de (später Live) in CookieFirst eintragen, Consent Mode in CookieFirst an, GTM-Trigger „Verlaufsänderung“
+- [ ] Nach Release: CookieFirst-Banner und Richtlinie auf shop-test prüfen; Admin-Seite „Shop-Einstellungen“ im Portal ansehen (lokal nicht getestet: Admin-Anmeldung auf zufälligem Port nicht als Rückweg registriert)
+- [ ] Bei Google Ads bestätigen lassen: Consent Mode v2 ohne zertifizierten CMP für Werbetreibende ausreichend?

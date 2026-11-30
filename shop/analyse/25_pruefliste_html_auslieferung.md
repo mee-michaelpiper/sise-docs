@@ -54,3 +54,5 @@ Erledigt im Code, lokal geprüft mit `seo_html_check.py`. 324 Tests grün; Stich
 | B-8 | og:image auf Kategorien (Bild des ersten Artikels). H2 vor H1 auf der Startseite liegt am Inhalt (Baustein über der Überschrift) → SN24-Team | teilweise |
 
 Offen bleiben B-9 (Inhalte, SN24-Team) und B-10 (GA4/Search Console, Kontroll-Crawl, Adressen des Stripe-Shops, siehe Bericht 26).
+
+**Nachtrag 27.11.2026 (B-10, Livegang):** Adressen des Stripe-Shops (15.06.–14.10.) abgeglichen. Feste Seiten (Warenkorb, Anmeldung, Konto, Konfigurator, News …) leiten per 301 auf die passende Seite, `/410` liefert 410; die drei News-Meldungen und fünf tote Altlinks gehen per CSV-Import in die Weiterleitungstabelle (`anleitung/Weiterleitungen-Stripe-und-Altlinks.csv`). Alte JTL-Adressen `/onlineshop/…` und mit Anhang `_1` leiten auf die heutige Adresse. Dokumente des alten Shops in Inhalten (15 PDFs/Excel) liegen jetzt als Kopie unter `/extern/…`. Lokal geprüft mit `seo_html_check.py`, 440 Tests grün. Offen in B-10: GA4/Search Console, Zugang für den Kontroll-Crawl.
