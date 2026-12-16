@@ -1,0 +1,1286 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+{%- comment -%} Stand: 10.02.2025 - 09:29:00 Uhr {%- endcomment -%}
+{%- comment -%} Meesenburg 15.12.2026: (1) USt-IdNr. ohne Leerzeichen (BR-CO-09), (2) Positionsbetraege auf 2 Stellen (BR-DEC-23), (3) negative Artikelpositionen (Sonder-/Haendlerrabatt) als Nachlass (fehlten ganz), (4) Rundungsausgleich je Steuersatz bis 10 Cent (BR-S-08, BR-CO-13). Analyse sise-docs/shop/analyse/32 {%- endcomment -%}
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+                          xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+                          xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
+                          xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+    <rsm:ExchangedDocumentContext>
+        {%- comment -%}
+            {%- comment -%} BT-23 [1]{%- endcomment -%}
+            {%- comment -%} Identifiziert den Kontext des Geschäftsprozesses, in dem die Transaktion erfolgt. Er ermöglicht es dem Erwerber, die Rechnung in angemessener Weise zu verarbeiten. {%- endcomment -%}
+        {%- endcomment -%}
+        <ram:BusinessProcessSpecifiedDocumentContextParameter>
+            <ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID>
+        </ram:BusinessProcessSpecifiedDocumentContextParameter>
+        {%- comment -%}
+            {%- comment -%} BT-24 [1]{%- endcomment -%}
+            {%- comment -%} Eine Kennung der Spezifikation, die das gesamte Regelwerk zum semantischen Inhalt, zu den Kardinalitäten und {%- endcomment -%}
+            {%- comment -%} den Geschäftsregeln enthält, dem die in der Rechnung enthaltenen Daten entsprechen. {%- endcomment -%}
+        {%- endcomment -%}
+        <ram:GuidelineSpecifiedDocumentContextParameter>
+            <ram:ID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</ram:ID>
+        </ram:GuidelineSpecifiedDocumentContextParameter>
+    </rsm:ExchangedDocumentContext>
+    {%- assign sumOfInvoiceineNetAmountBT131 = 0.00 -%}
+    {%- assign sumOfInvoiceineNetAmountBT99 = 0.00 -%}
+    {%- assign sumOfInvoiceineNetAmountBT92 = 0.00 -%}
+    {%- capture query -%}
+    SELECT nRechnungTyp FROM Rechnung.tRechnungEckdaten
+    WHERE kRechnung = {{ Report.InternalId | SqlEscape }}
+    {%- endcapture -%}
+    {%- assign result = query | DirectQueryScalar -%}
+    {%- assign rechnungstyp = result -%}
+    {%- comment -%} BG-2 [1]{%- endcomment -%}
+    <rsm:ExchangedDocument>
+        {%- comment -%}
+            {%- comment -%} BT-1 [1] {%- endcomment -%}
+            {%- comment -%} Rechnungsnummer {%- endcomment -%} 
+            {%- comment -%} Eine eindeutige Kennung der Rechnung, die diese im System des Verkäufers identifiziert. {%- endcomment -%}
+        {%- endcomment -%}
+        <ram:ID><![CDATA[{{ Report.InvoiceNumber }}]]></ram:ID>
+        {%- comment -%}
+            {%- comment -%} BT-3 [1]{%- endcomment -%}
+            {%- comment -%} Ein Code, der den Funktionstyp der Rechnung angibt. {%- endcomment -%}
+        {%- endcomment -%}
+        {%- comment -%}
+            {%- if  Report.IsProforma %} 
+                 {%- comment -%} Proformarechnung {%- endcomment -%}
+                <ram:TypeCode>325</ram:TypeCode>
+            {%- endif -%}
+        {%- endcomment -%}
+        {%- if  rechnungstyp == 1 -%}
+        {%- comment -%} Teilrechnung {%- endcomment -%}
+        <ram:TypeCode>326</ram:TypeCode>
+        {%- elsif  rechnungstyp == 2 -%}
+        {%- comment -%} Konsolidierte Rechnung/Sammelrechnung {%- endcomment -%}
+        <ram:TypeCode>385</ram:TypeCode>
+        {%- elsif rechnungstyp == 3 -%}
+        {%- comment -%} Teilsammelrechnung {%- endcomment -%}
+        <ram:TypeCode>326</ram:TypeCode>
+        {%- else -%}
+        {%- comment -%} Rechnung {%- endcomment -%}
+        <ram:TypeCode>380</ram:TypeCode>
+        {%- endif -%}
+        {%- comment -%}
+            {%- comment -%} BT-2 [1]{%- endcomment -%}
+            {%- comment -%} Das Datum, an dem die Rechnung ausgestellt wurde {%- endcomment -%}
+            {%- comment -%} Rechnungsdatum {%- endcomment -%}
+        {%- endcomment -%}
+        <ram:IssueDateTime>
+            <udt:DateTimeString format="102">{{ Report.CreationDate | Datum: 'yyyyMMdd' }}</udt:DateTimeString>
+        </ram:IssueDateTime>
+        {%- comment -%}
+            {%- comment -%} BG-1 [0..*] {%- endcomment -%}
+            {%- comment -%} Eine Gruppe von Informationselementen für rechnungsrelevante Erläuterungen mit Hinweisen auf den Rechnungsbetreff. {%- endcomment -%}
+        {%- endcomment -%}
+        {%- if  Report.Comment != '' and Report.Comment != null  -%}
+            <ram:IncludedNote>
+            {%- comment -%}
+                {%- comment -%} BT-22  [1]{%- endcomment -%}
+                {%- comment -%} Ein Freitext, der unstrukturierte Informationen enthält, die für die Rechnung als Ganzes maßgeblich sind {%- endcomment -%}
+                {%- comment -%} Wie z. B. der Grund für eine Korrektur oder ein Zuordnungsvermerk im Falle, dass die Rechnung in ein Factoring-Verfahren gegeben wurde. {%- endcomment -%}
+            {%- endcomment -%}
+            <ram:Content><![CDATA[{{ Report.Comment }}]]></ram:Content>
+            {%- comment -%}
+                {%- comment -%} BT-21 [0..1] {%- endcomment -%}
+                {%- comment -%} https://www.xrepository.de/details/urn:xoev-de:kosit:codeliste:untdid.4451_4 {%- endcomment -%}
+                {%- comment -%} Die Qualifizierung des Freitextes zur Rechnung aus BT-22 {%- endcomment -%}
+                {%- comment -%} Folgende Codes werden empfohlen: {%- endcomment -%}
+                {%- comment -%} AAI : Allgemeine Informationen {%- endcomment -%}
+                {%- comment -%} SUR : Anmerkungen des Verkäufers {%- endcomment -%}
+                {%- comment -%} REG : Regulatorische Informationen {%- endcomment -%}
+                {%- comment -%} ABL : Rechtliche Informationen {%- endcomment -%}
+                {%- comment -%} TXD : Informationen zur Steuer {%- endcomment -%}
+                {%- comment -%} CUS : Zollinformationen {%- endcomment -%}
+            {%- endcomment -%}
+            <ram:SubjectCode>SUR</ram:SubjectCode>
+        </ram:IncludedNote>
+        {%- endif -%}
+    </rsm:ExchangedDocument>
+    {%- assign serviceDate = Report.ServiceDate | Datum: 'yyyyMMdd' -%}
+    {%- comment -%}
+        {%- capture query %}
+        SELECT
+            subscription.cAuftragsNr
+        FROM Rechnung.tRechnung AS Invoice
+        INNER JOIN Verkauf.tAuftragRechnung AS OrderInvoice ON OrderInvoice.kRechnung = Invoice.kRechnung
+        INNER JOIN  Verkauf.tAuftrag AS [Order] ON [Order].kAuftrag = OrderInvoice.kAuftrag
+        INNER JOIN Verkauf.tAuftrag AS subscription ON subscription.kAuftrag = [Order].kAuftragQuelle AND subscription.nType = 3
+        WHERE Invoice.kRechnung =  {{ Report.InternalId | SqlEscape }}
+        {%- endcapture -%}
+        {%- assign result = query | DirectQueryScalar -%}
+        {%- assign subscription = result -%}
+    {%- endcomment -%}
+    <rsm:SupplyChainTradeTransaction>
+        {%- comment -%} C62 = One {%- endcomment -%}
+        {%- assign unitOfMeasureCode = 'C62' -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- comment -%}                                  Rechnungspositionen                                            {%- endcomment -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- for position in Report.InvoicePosition -%}
+        {%- if  position.NetPricePerUnit >= 0 -%}
+        <ram:IncludedSupplyChainTradeLineItem>
+            <ram:AssociatedDocumentLineDocument>
+                {%- comment -%}
+                    {%- comment -%} BT-126 [0..1]{%- endcomment -%}
+                    {%- comment -%} lfd. Nummer {%- endcomment -%}
+                {%- endcomment -%}
+                <ram:LineID>{{ position.Sorting }}</ram:LineID>
+                {%- comment -%}
+                    {%- comment -%} BT-127 [0..1]{%- endcomment -%}
+                    {%- comment -%} Rechnungspositionsnotiz {%- endcomment -%}
+                    {%- comment -%} <ram:IncludedNote> {%- endcomment -%}
+                        {%- comment -%} <ram:Content>Eine Beschreibung</ram:Content> {%- endcomment -%}
+                    {%- comment -%} </ram:IncludedNote>  {%- endcomment -%}
+                {%- endcomment -%}
+            </ram:AssociatedDocumentLineDocument>
+            <ram:SpecifiedTradeProduct>
+                {%- comment -%}
+                {%- comment -%} BT-155 [0..1]{%- endcomment -%}
+                {%- comment -%} Artikelnummer {%- endcomment -%}
+                {%- endcomment -%}
+                {%- if position.SKU != null and position.SKU != '' -%}
+                <ram:SellerAssignedID><![CDATA[{{ position.SKU }}]]></ram:SellerAssignedID>
+                {%- endif -%}
+                {%- comment -%} BT-153 [1]{%- endcomment -%}
+                {%- comment -%} Artikelbezeichnung  {%- endcomment -%}
+                <ram:Name><![CDATA[{{ position.Name }}]]></ram:Name>
+                {%- if position.Note != null and position.Note != '' -%}
+                {%- comment -%} BT-154 [0..1]{%- endcomment -%}
+                {%- comment -%} Artikelbeschreibung {%- endcomment -%}
+                <ram:Description><![CDATA[{{ position.Note }}]]></ram:Description>
+                {%- endif -%}
+                {%- comment -%} BG-32 [0..*]{%- endcomment -%}
+                {%- comment -%} ArtikelEigenschaften {%- endcomment -%}
+                {%- comment -%} <ram:ApplicableProductCharacteristic> {%- endcomment -%}
+                    {%- comment -%} BT-160  [1]{%- endcomment -%}
+                    {%- comment -%} <ram:Description>[Description]</ram:Description> {%- endcomment -%}
+                    {%- comment -%} BT-161 [1]{%- endcomment -%}
+                    {%- comment -%} <ram:Value>[Value]</ram:Value> {%- endcomment -%}
+                {%- comment -%} </ram:ApplicableProductCharacteristic> {%- endcomment -%}
+                {%- comment -%} BT-159 [0..1]{%- endcomment -%}
+                {%- comment -%} Ländercode, Ursprungsland der Ware oder das Land in dem die Dienstleistung erbracht wird {%- endcomment -%}
+                {%- comment -%} Muss hier das Herkunftsland des Artikels oder das Versandland stehen {%- endcomment -%}
+                {%- comment -%} <ram:OriginTradeCountry> {%- endcomment -%}
+                    {%- comment -%} ISO Code kann im Artikel->Sonstiges gepflegt werden oder durch ein Attribut gesetzt werden {%- endcomment -%}
+                    {%- comment -%} <ram:ID>{{ position.OriginCountry }}</ram:ID> {%- endcomment -%}
+                {%- comment -%} </ram:OriginTradeCountry> {%- endcomment -%}
+            </ram:SpecifiedTradeProduct>
+            {%- comment -%} BG-29 [1]{%- endcomment -%}
+            <ram:SpecifiedLineTradeAgreement>
+                {%- assign discount = position.DiscountRate | DividedBy : 100 -%}
+                {%- assign multiplikator = 1.0 | Minus : discount -%}
+                {%- assign discountBase = position.NetPricePerUnit | Times : discount | Round: 4 -%}
+                {%- assign grossprice = position.NetPricePerUnit | Round: 4 -%}
+                {%- assign netprice = grossprice | Minus : discountBase | Round: 4 -%}
+                {%- comment -%} [0..1] {%- endcomment -%}
+                <ram:GrossPriceProductTradePrice>
+                {%- comment -%} BT-132 [0..1] {%- endcomment -%}
+                {%- comment -%} Eine vom Erwerber ausgegebene Kennung für eine referenzierte Position einer Bestellung/eines Auftrags. Anmerkung: Auf den Auftrag wird auf Rechnungsebene Bezug genommen {%- endcomment -%}
+                {%- comment -%} <ram:BuyerOrderReferencedDocument> {%- endcomment -%}
+                    {%- comment -%} <ram:LineID>6171175.1</ram:LineID> {%- endcomment -%}
+                {%- comment -%} </ram:BuyerOrderReferencedDocument>          {%- endcomment -%}
+                    {%- comment -%} Aufgrund von Rundung erstmal auskommentiert {%- endcomment -%}
+                    {%- comment -%} BT-148 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Postenpreis ohne Umsatzsteuer vor Abzug des Postenpreisrabatts. {%- endcomment -%}
+                    <ram:ChargeAmount>{{ grossprice | Nummer : '0.0000', 'en-US' }}</ram:ChargeAmount>
+                    {%- comment -%} BT-149 [0..1]{%- endcomment -%}
+                    {%- comment -%} ie Anzahl von Einheiten, für die der Postenpreis gilt. {%- endcomment -%}
+                    {%- comment -%} BT-150 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Code der zu Grunde gelegten Maßeinheit muss gleich BT-130 {%- endcomment -%}
+                    <ram:BasisQuantity unitCode="{{ unitOfMeasureCode }}">{{ position.Quantity | Nummer : '0.0000', 'en-US' }}</ram:BasisQuantity>
+                    <ram:AppliedTradeAllowanceCharge>
+                        <ram:ChargeIndicator>
+                            <udt:Indicator>false</udt:Indicator>
+                        </ram:ChargeIndicator>
+                        {%- comment -%} BT-147 [0..1] {%- endcomment -%}
+                        <ram:ActualAmount>{{ discountBase | Nummer : '0.0000', 'en-US' }}</ram:ActualAmount>
+                    </ram:AppliedTradeAllowanceCharge>
+                </ram:GrossPriceProductTradePrice>
+                <ram:NetPriceProductTradePrice>
+                    {%- comment -%} BT-146 [1]{%- endcomment -%}
+                    {%- comment -%} Netto-Einzelpreis der Position {%- endcomment -%}
+                    {%- comment -%} Der Preis eines Postens, ohne Umsatzsteuer, nach Abzug des für diese Rechnungsposition geltenden Rabatts. {%- endcomment -%}
+                    <ram:ChargeAmount>{{ netprice | Nummer : '0.0000', 'en-US' }}</ram:ChargeAmount>    
+                    {%- comment -%} BT-150-0 [0..1]{%- endcomment -%}
+                    {%- comment -%} Basis-Menge {%- endcomment -%}
+                    {%- comment -%} https://www.xrepository.de/details/urn:xoev-de:kosit:codeliste:rec20_3 {%- endcomment -%}
+                    <ram:BasisQuantity unitCode="{{ unitOfMeasureCode }}">{{ position.Quantity | Nummer : '0.0000', 'en-US' }}</ram:BasisQuantity>
+                </ram:NetPriceProductTradePrice>
+            </ram:SpecifiedLineTradeAgreement>
+            {%- comment -%} BG-25 [1..*]{%- endcomment -%}
+            <ram:SpecifiedLineTradeDelivery>
+                {%- comment -%} BT-129 [1] {%- endcomment -%}
+                {%- comment -%} Menge berechnet {%- endcomment -%}
+                {%- comment -%} BT-130 [1]{%- endcomment -%}
+                {%- comment -%} Mengenbezeichnung {%- endcomment -%}
+                <ram:BilledQuantity unitCode="{{ unitOfMeasureCode }}">{{ position.Quantity | Nummer : '0.0000', 'en-US' }}</ram:BilledQuantity>
+            </ram:SpecifiedLineTradeDelivery>
+            <ram:SpecifiedLineTradeSettlement>
+                {%- comment -%} BG-25 [1]{%- endcomment -%}
+                {%- comment -%} Informationen über die Umsatzsteuer {%- endcomment -%}
+                <ram:ApplicableTradeTax>
+                    {%- comment -%} BT-151 TypeCode [1]{%- endcomment -%}
+                    {%- comment -%} Abrechnung auf Positionsebene {%- endcomment -%}
+                    <ram:TypeCode>VAT</ram:TypeCode>
+                    {%- comment -%} BT-151 [1] Steuerkategorie{%- endcomment -%}
+                    {%- comment -%} BT-152 [0..1] Steuersatz{%- endcomment -%}
+                    {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' -%}
+                     {%- comment -%} Grund der Steuerbefreiung (auf Positionsebene {%- endcomment -%}
+                    <ram:ExemptionReason>Mehrwertsteuerbefreiung außerhalb der EU</ram:ExemptionReason>
+                    {%- comment -%} Steuerkategorie {%- endcomment -%}
+                    <ram:CategoryCode>G</ram:CategoryCode>
+                    {%- comment -%} Steuersatz {%- endcomment -%}
+                    <ram:RateApplicablePercent>0</ram:RateApplicablePercent>
+                    {%- endif -%}
+                    {%- if Report.ExemptFromVAT == 'IGL' -%}
+                    {%- comment -%} Grund der Steuerbefreiung (auf Positionsebene {%- endcomment -%}
+                    <ram:ExemptionReason>Mehrwertsteuerbefreiung für die innergemeinschaftliche Lieferung von Waren und Dienstleistungen in der EU</ram:ExemptionReason>
+                    {%- comment -%} Steuerkategorie {%- endcomment -%}
+                    <ram:CategoryCode>K</ram:CategoryCode>
+                    {%- comment -%} Steuersatz {%- endcomment -%}
+                    <ram:RateApplicablePercent>0</ram:RateApplicablePercent>
+                    {%- endif -%}
+                    {%- if Report.ExemptFromVAT == 'ReverseCharge' -%}
+                    {%- comment -%} Grund der Steuerbefreiung (auf Positionsebene {%- endcomment -%}
+                    <ram:ExemptionReason>Mehrwertsteuerbefreiung</ram:ExemptionReason>
+                    {%- comment -%} Steuerkategorie {%- endcomment -%}
+                    <ram:CategoryCode>AE</ram:CategoryCode>
+                    {%- comment -%} Steuersatz {%- endcomment -%}
+                    <ram:RateApplicablePercent>0</ram:RateApplicablePercent>
+                    {%- endif -%}
+                    {%- if Report.ExemptFromVAT == '' -%}
+                    {%- if position.VATRate == 0 -%}
+                    {%- comment -%} Steuerkategorie {%- endcomment -%}
+                    <ram:CategoryCode>Z</ram:CategoryCode>
+                    {%- else -%}
+                    {%- comment -%} Steuerkategorie {%- endcomment -%}
+                    <ram:CategoryCode>S</ram:CategoryCode>
+                    {%- endif -%}
+                    {%- comment -%} Steuersatz {%- endcomment -%}
+                    <ram:RateApplicablePercent>{{ position.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>  
+                    {%- endif -%}
+                    {%- comment -%}
+                    {%- comment -%} Wie gehen wir mit Gutscheinen um? {%- endcomment -%}
+                    {%- if Report.ExemptFromVAT == '' and position.VATRate = 0 -%}
+                    {%- comment -%} Steuerkategorie {%- endcomment -%}
+                    <ram:CategoryCode>Z</ram:CategoryCode>
+                    {%- comment -%} Steuersatz {%- endcomment -%}
+                    <ram:RateApplicablePercent>{{ position.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>  
+                    {%- endif -%}
+                    {%- endcomment -%}
+                </ram:ApplicableTradeTax>
+                {%- comment -%} ***************************** {%- endcomment -%}
+                {%- comment -%} Abrechnung auf Positionsebene {%- endcomment -%}
+                {%- comment -%} ***************************** {%- endcomment -%}
+                {%- comment -%} BG-26 [0..1] {%- endcomment -%}
+                {%- comment -%} Informationen über den für die Rechnungsposition maßgeblichen Abrechnungszeitraum {%- endcomment -%}
+                {%- if Report.ExemptFromVAT == 'IGL' or Report.ExemptFromVAT == 'ReverseCharge' -%}
+                <ram:BillingSpecifiedPeriod>
+                    {%- comment -%} BT-134 [0..1]{%- endcomment -%}
+                    {%- comment -%} Startdatum {%- endcomment -%}
+                    <ram:StartDateTime>
+                        <udt:DateTimeString format="102">{{ serviceDate }}</udt:DateTimeString>
+                    </ram:StartDateTime>
+                    {%- comment -%} BT-135 0..1{%- endcomment -%}
+                    {%- comment -%} Enddatum {%- endcomment -%}
+                    <ram:EndDateTime>
+                        <udt:DateTimeString format="102">{{ serviceDate }}</udt:DateTimeString>
+                    </ram:EndDateTime>
+                </ram:BillingSpecifiedPeriod>
+                {%- endif -%}
+                {%- comment -%} BG-28 [0..*]{%- endcomment -%}
+                {%- comment -%} Eine Gruppe von Informationselementen, die Informationen über Kosten, Zuschläge, und Steuern – ausgenommen die Umsatzsteuer – enthalten, die für die jeweilige Rechnungsposition gelten. {%- endcomment -%}
+                {%- comment -%} <ram:SpecifiedTradeAllowanceCharge> {%- endcomment -%}
+                    {%- comment -%} <ram:ChargeIndicator> {%- endcomment -%}
+                        {%- comment -%} <udt:Indicator>true</udt:Indicator> {%- endcomment -%}
+                    {%- comment -%} </ram:ChargeIndicator> {%- endcomment -%}
+                    {%- comment -%} BT-143 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Prozentsatz, der in Verbindung mit dem "Invoice line charge base amount" (BT-142) zur Berechnung des "Invoice line charge amount" (BT-141) verwendet werden kann. {%- endcomment -%}
+                    {%- comment -%} <ram:CalculationPercent>0</ram:CalculationPercent> {%- endcomment -%}
+                    {%- comment -%} BT-142 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Grundbetrag, der in Verbindung mit "Invoice line charge percentage" (BT-143) zur Berechnung des "Invoice line charge amount" (BT-141) verwendet werden kann. {%- endcomment -%}
+                    {%- comment -%} <ram:BasisAmount>0</ram:BasisAmount> {%- endcomment -%}
+                    {%- comment -%} BT-141 [1]{%- endcomment -%}
+                    {%- comment -%} Der Betrag einer Abgabe ohne die Umsatzsteuer {%- endcomment -%}
+                    {%- comment -%} <ram:ActualAmount>0</ram:ActualAmount> {%- endcomment -%}
+                    {%- comment -%} BT-145 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der als Code angegebene Grund für die Rechnungspositionenabgaben {%- endcomment -%}
+                    {%- comment -%} <ram:ReasonCode>TAC</ram:ReasonCode> {%- endcomment -%}
+                    {%- comment -%} BT-144 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der in Textform angegebene Grund für die Rechnungspositionenabgaben {%- endcomment -%}
+                    {%- comment -%} <ram:Reason>Testing</ram:Reason> {%- endcomment -%}
+                {%- comment -%} </ram:SpecifiedTradeAllowanceCharge> {%- endcomment -%}
+                {%- if discountBase > 0 -%}
+                {%- comment -%} BG-27 [0..*] {%- endcomment -%}
+                {%- comment -%} Eine Gruppe von Informationselementen, die Informationen über die für die betreffende Rechnungsposition geltenden Nachlässe enthalten. {%- endcomment -%}
+                <ram:SpecifiedTradeAllowanceCharge>
+                    <ram:ChargeIndicator>
+                        <udt:Indicator>false</udt:Indicator>
+                    </ram:ChargeIndicator>
+                    {%- comment -%} BT-138 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Prozentsatz, der in Verbindung mit dem "Invoice line allowance base amount" (BT-137) zur Berechnung des "Invoice line allowance amount" (BT-136) verwendet werden kann. {%- endcomment -%}
+                    <ram:CalculationPercent>{{ position.DiscountRate | Nummer : '0.00', 'en-US' }}</ram:CalculationPercent>
+                    {%- comment -%} BT-137 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Grundbetrag, der in Verbindung mit "Invoice line allowance percentage" (BT-138) zur Berechnung des "Invoice line allowance amount" (BT-136) verwendet werden kann. {%- endcomment -%}
+                    <ram:BasisAmount>{{ position.NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:BasisAmount>
+                    {%- comment -%} BT-136 [1] {%- endcomment -%}
+                    {%- comment -%} Der Nachlassbetrag ohne Umsatzsteuer. {%- endcomment -%}
+                    <ram:ActualAmount>{{ discountBase | Nummer : '0.00', 'en-US'}}</ram:ActualAmount>
+                    {%- comment -%} BT-140 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der als Code angegebene Grund für den Rechnungspositionennachlass {%- endcomment -%}
+                    <ram:ReasonCode>95</ram:ReasonCode>
+                    {%- comment -%} BT-139 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der in Textform angegebene Grund für den Rechnungspositionennachlass. {%- endcomment -%}
+                    {%- comment -%} <ram:Reason>Rabatt</ram:Reason> {%- endcomment -%}
+                </ram:SpecifiedTradeAllowanceCharge>
+                {%- endif -%}
+                <ram:SpecifiedTradeSettlementLineMonetarySummation>
+                    {%- comment -%} BT-131 [1]{%- endcomment -%}
+                    {%- comment -%} Gesamtbetrag netto (auf Positionsebene) {%- endcomment -%}
+                    {%- comment -%} Der Gesamtbetrag der Rechnungsposition. Dies ist der Betrag ohne Umsatzsteuer, aber einschließlich aller für die Rechnungsposition geltenden Nachlässe und Abgaben sowie sonstiger anfallender Steuern. {%- endcomment -%}
+                    {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' or Report.ExemptFromVAT == 'IGL' or Report.ExemptFromVAT == 'ReverseCharge' -%}
+                    {%- assign lineTotalBT131 = position.TotalGrossPrice | Round: 2 -%}
+                    <ram:LineTotalAmount>{{ lineTotalBT131 | Nummer : '0.00', 'en-US' }}</ram:LineTotalAmount>
+                    {%- assign sumOfInvoiceineNetAmountBT131 = lineTotalBT131 | Plus : sumOfInvoiceineNetAmountBT131 -%}
+                    {%- endif -%}
+                    {%- if Report.ExemptFromVAT == '' -%}
+                    {%- assign lineTotalBT131 = position.TotalNetPrice | Round: 2 -%}
+                    <ram:LineTotalAmount>{{ lineTotalBT131 | Nummer : '0.00', 'en-US' }}</ram:LineTotalAmount>
+                    {%- assign sumOfInvoiceineNetAmountBT131 = lineTotalBT131 | Plus : sumOfInvoiceineNetAmountBT131 -%}
+                    {%- endif -%}
+                </ram:SpecifiedTradeSettlementLineMonetarySummation>
+{%- comment -%}
+                {%- comment -%} BT-128 [0..1]{%- endcomment -%}
+                {%- comment -%} Eine vom Verkäufer angegebene Kennung für ein Objekt, auf das sich die Rechnungsposition bezieht (z. B. Zählernummer, Telefonnummer, Kfz-Kennzeichen, versicherte Person, Abonnement-Nummer, Rufnummer). {%- endcomment -%}
+                 {%- if subscription != '' and subscription != null -%}
+                <ram:AdditionalReferencedDocument>
+                    <ram:IssuerAssignedID>{{ subscription }}</ram:IssuerAssignedID>
+                    <ram:TypeCode>130</ram:TypeCode>
+                    {%- comment -%} BT-128-1 {%- endcomment -%}
+                    {%- comment -%} ABO = A unique reference assigned by the originator. {%- endcomment -%}
+                    <ram:ReferenceTypeCode>ABO</ram:ReferenceTypeCode>
+                </ram:AdditionalReferencedDocument>
+                {%- endif -%}
+{%- endcomment -%}
+                {%- comment -%} BT-133 [0..1]{%- endcomment -%}
+                {%- comment -%} Ein Textwert, der angibt, an welcher Stelle die betreffenden Daten in den Finanzkonten des Erwerbers zu buchen sind {%- endcomment -%}
+                {%- comment -%} <ram:ReceivableSpecifiedTradeAccountingAccount> {%- endcomment -%}
+                {%- comment -%} <ram:ID>Konto 1</ram:ID> {%- endcomment -%}
+                {%- comment -%} </ram:ReceivableSpecifiedTradeAccountingAccount> {%- endcomment -%}
+            </ram:SpecifiedLineTradeSettlement>
+        </ram:IncludedSupplyChainTradeLineItem>
+        {%- comment -%} ENDE Rechnungsposition {%- endcomment -%}
+        {%- endif -%}
+        {%- endfor -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- comment -%}                             VERTRAGSANGABEN                                                     {%- endcomment -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        <ram:ApplicableHeaderTradeAgreement>
+            {%- comment -%} BT-10 {%- endcomment -%}
+            {%- comment -%} Ein vom Erwerber zugewiesener und für interne Lenkungszwecke benutzter Bezeichner (Leitweg-ID) {%- endcomment -%}
+            <ram:BuyerReference>{%- capture query -%}
+                SELECT TOP (1)
+                    BuyerReference.cValue
+                FROM Rechnung.tRechnung
+                LEFT JOIN Verkauf.tAuftragRechnung ON tAuftragRechnung.kRechnung = tRechnung.kRechnung
+                OUTER APPLY
+                (
+                    SELECT
+                        CASE WHEN tBestellungAttribute.cName = 'Leitweg-ID' THEN 2 ELSE 1 END AS nPriority,
+                        tBestellungAttribute.cValue
+                    FROM dbo.tBestellungAttribute
+                    WHERE
+                        tBestellungAttribute.kBestellung = tAuftragRechnung.kAuftrag
+                        AND tBestellungAttribute.cName IN ('Leitweg-ID', 'BuyerReference')
+                        AND LEN(ISNULL(tBestellungAttribute.cValue, '')) > 0
+                    UNION ALL
+                    SELECT
+                        CASE WHEN tAttributSprache.cName = 'Leitweg-ID' THEN 4 ELSE 3 END AS nPriority,
+                        tKundeEigenesFeld.cWertVarchar AS cValue
+                    FROM Kunde.tKundeEigenesFeld
+                    JOIN dbo.tAttributSprache ON tKundeEigenesFeld.kAttribut = tAttributSprache.kAttribut
+                    WHERE
+                        tKundeEigenesFeld.kKunde = tRechnung.kKunde
+                        AND tAttributSprache.cName IN ('Leitweg-ID', 'BuyerReference')
+                        AND LEN(ISNULL(tKundeEigenesFeld.cWertVarchar, '')) > 0
+                    UNION ALL
+                    SELECT
+                        5 AS nPriority,
+                        tkunde.cKundenNr AS cValue
+                    FROM dbo.tkunde
+                    WHERE tkunde.kKunde = tRechnung.kKunde
+                ) AS BuyerReference
+                WHERE tRechnung.kRechnung = {{ Report.InternalId | SqlEscape }}
+                ORDER BY BuyerReference.nPriority ASC;
+                {%- endcapture -%}
+                {%- assign result = query | DirectQueryScalar -%}
+                <![CDATA[{{ result }}]]></ram:BuyerReference>
+            {%- comment -%} BG-4 [1]{%- endcomment -%}
+            <ram:SellerTradeParty>
+                {%- comment -%} BT-27 [1]{%- endcomment -%}
+                {%- comment -%} Firmennamen (Verkäufer im nationalen Register für juristische Personen) {%- endcomment -%}
+                <ram:Name><![CDATA[{{ Report.Company.CompanyName | PrepareFilename }}]]></ram:Name>    
+                {%- comment -%} <ram:SpecifiedLegalOrganization> {%- endcomment -%}
+                    {%- comment -%} BT-30 [0..1]{%- endcomment -%}
+                    {%- comment -%} Eine von einer offiziellen Registrierstelle ausgegebene Kennung, die den Verkäufer als Rechtsträger oder juristische Person identifiziert. {%- endcomment -%}
+                    {%- comment -%} <ram:ID schemeID="0088">0</ram:ID> {%- endcomment -%}
+                    {%- comment -%} BT-28 [0..*]{%- endcomment -%}
+                    {%- comment -%} Eine (i. d. R. vom Erwerber vergebene) Kennung des Verkäufers, wie z. B. die Kreditorennummer für das Mittelbewirtschaftungsverfahren oder die Lieferantennummer für das Bestellsystem {%- endcomment -%}
+                    {%- comment -%} <ram:TradingBusinessName>[Seller trading name]</ram:TradingBusinessName> {%- endcomment -%}
+                {%- comment -%} </ram:SpecifiedLegalOrganization> {%- endcomment -%}
+                {%- comment -%} BT-33 [0..1]{%- endcomment -%}
+                {%- comment -%} Weitere rechtliche Informationen, die für den Verkäufer maßgeblich sind (wie z. B. Grundkapital). {%- endcomment -%}
+                {%- comment -%} <ram:Description>Amtsgericht […], Geschäftsführer: […], Sitz der Gesellschaft […], Aufsichtsratvorsitzender: […]</ram:Description> {%- endcomment -%}
+                {%- comment -%} BG-6 [1]{%- endcomment -%}
+                {%- comment -%} Kontaktinformationen des Verkäufers {%- endcomment -%}
+                <ram:DefinedTradeContact>
+                    {%- comment -%} BT-41 [1]{%- endcomment -%}
+                    {%- comment -%} Angaben zu Ansprechpartner oder Kontaktstelle (wie z. B. Name einer Person, Abteilungs- oder Bürobezeichnung). {%- endcomment -%}
+                    {%- if Report.Company.ManagingDirector != "" -%}
+                    <ram:PersonName><![CDATA[{{ Report.Company.ManagingDirector }}]]></ram:PersonName>
+                    {%- else -%}
+                    <ram:PersonName><![CDATA[{{ Report.Company.CompanyName }}]]></ram:PersonName>
+                    {%- endif -%}
+                    {%- comment -%} BT-42 [1]{%- endcomment -%}
+                    {%- comment -%} Telefonnummer des Ansprechpartners oder der Kontaktstelle {%- endcomment -%}
+                    <ram:TelephoneUniversalCommunication>
+                        <ram:CompleteNumber><![CDATA[{{ Report.Company.Phone }}]]></ram:CompleteNumber>
+                    </ram:TelephoneUniversalCommunication>
+                    {%- comment -%} BT-43 [1]{%- endcomment -%}
+                    {%- comment -%} Eine E-Mail-Adresse des Ansprechpartners oder der Kontaktstelle {%- endcomment -%}
+                    <ram:EmailURIUniversalCommunication>
+                        <ram:URIID><![CDATA[{{ Report.Company.Email }}]]></ram:URIID>
+                    </ram:EmailURIUniversalCommunication>
+                </ram:DefinedTradeContact>       
+                {%- comment -%} BG-5 [1]{%- endcomment -%}
+                <ram:PostalTradeAddress>
+                    {%- comment -%} BT-38 [1]{%- endcomment -%}
+                    {%- comment -%} Postleitzahl {%- endcomment -%}
+                    <ram:PostcodeCode><![CDATA[{{ Report.Company.PostalCode }}]]></ram:PostcodeCode>
+                    {%- comment -%} BT-35 [0..1]{%- endcomment -%}
+                    {%- comment -%} Strasse und Hausnummer oder der Text „Postfach“ gefolgt von der Postfachnummer {%- endcomment -%}
+                    <ram:LineOne><![CDATA[{{ Report.Company.Address }}]]></ram:LineOne>
+                    {%- comment -%} BT-37 [1]{%- endcomment -%}
+                    {%- comment -%} Die Bezeichnung der Stadt oder Gemeinde, in der sich die Verkäuferanschrift befinde {%- endcomment -%}
+                    <ram:CityName><![CDATA[{{ Report.Company.City }}]]></ram:CityName>
+                    {%- comment -%} BT-40 [1]{%- endcomment -%}
+                    {%- comment -%} Ein Code, mit dem das Land bezeichnet wird. {%- endcomment -%}
+                    <ram:CountryID><![CDATA[{{ Report.Company.CountryISO }}]]></ram:CountryID>
+                    {%- comment -%} BT-39 [0..1]{%- endcomment -%}
+                    {%- comment -%} <ram:CountrySubDivisionName>Bayern</ram:CountrySubDivisionName> {%- endcomment -%}
+                </ram:PostalTradeAddress>
+                {%- comment -%} BT-34 [1]{%- endcomment -%}
+                {%- comment -%} Gibt die elektronische Adresse des Verkäufers an, an die die Antwort der Anwendungsebene auf eine Rechnung gesendet werden kann {%- endcomment -%}
+                <ram:URIUniversalCommunication>
+                    {%- comment -%} EM = Electorinc Mail (SMTP Mail) {%- endcomment -%}
+                    <ram:URIID schemeID="EM"><![CDATA[{{ Report.Company.Email }}]]></ram:URIID>
+                </ram:URIUniversalCommunication>
+                {%- if Report.ValueAddedTaxId != "" -%}
+                {%- comment -%} BT-31 [0..1]{%- endcomment -%}
+                {%- comment -%} Angeben wenn nicht bereits in BG-11 {%- endcomment -%}
+                <ram:SpecifiedTaxRegistration>
+                    <ram:ID schemeID="VA">{{ Report.ValueAddedTaxId | Replace: " ", "" }}</ram:ID>
+                </ram:SpecifiedTaxRegistration>
+                {%- else -%}
+                {%- comment -%} BT-32 [0..1]{%- endcomment -%}
+                {%- comment -%} Eine örtliche steuerrechtliche Kennung des Verkäufers (bestimmt durch dessen Adresse) oder ein Verweis auf
+                    seinen eingetragenen Steuerstatus. (Hier ist ggf. die Angabe „Steuerschuldnerschaft des Leistungsempfängers“
+                    oder die USt-Befreiung des Rechnungsstellers einzutragen.) {%- endcomment -%}
+                <ram:SpecifiedTaxRegistration>
+                    <ram:ID schemeID="FC">{{ Report.Company.FederalTaxId | Replace: "/", "" | Replace: " ", "" | Replace: "-", "" | Replace: "|", "" | Replace: "\\", "" }}</ram:ID>
+                </ram:SpecifiedTaxRegistration>
+                {%- endif -%}
+            </ram:SellerTradeParty>
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%}                             DATEN ZUM RECHNUNGSEMPFÄNGER (bei Ausgangsrechnungen)               {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            <ram:BuyerTradeParty>
+                {%- comment -%} BT-46 [0..1]{%- endcomment -%}
+                {%- comment -%} Kundennummer {%- endcomment -%}
+                <ram:ID><![CDATA[{{ Report.Customer.CustomerNumber }}]]></ram:ID>
+                {%- comment -%} BT-44 [1]{%- endcomment -%}
+                {%- comment -%} Der volle Name des Kunden {%- endcomment -%}
+                {%- assign buyerTradePartyName = '' -%}
+                {%- if  Report.InvoiceBillToAddress.Company != null and  Report.InvoiceBillToAddress.Company != empty -%}
+                    {%- assign buyerTradePartyName =  Report.InvoiceBillToAddress.Company -%}
+                    {%- if Report.InvoiceBillToAddress.CompanySupplement != null and Report.InvoiceBillToAddress.CompanySupplement != empty -%}
+                        {%- assign buyerTradePartyName = buyerTradePartyName | Append: ' ' | Append: Report.InvoiceBillToAddress.CompanySupplement -%}
+                    {%- endif -%}
+                {%- else -%}
+                    {%- if Report.InvoiceBillToAddress.Title != null and Report.InvoiceBillToAddress.Title != empty -%}
+                        {%- assign buyerTradePartyName = Report.InvoiceBillToAddress.Title -%}
+                    {%- endif -%}
+                    {%- if Report.InvoiceBillToAddress.FirstName != null and Report.InvoiceBillToAddress.FirstName != empty -%}
+                        {%- assign buyerTradePartyName = buyerTradePartyName | Append: ' ' | Append: Report.InvoiceBillToAddress.FirstName -%}
+                    {%- endif -%}
+                    {%- if Report.InvoiceBillToAddress.LastName != null and Report.InvoiceBillToAddress.LastName != empty -%}
+                        {%- assign buyerTradePartyName = buyerTradePartyName | Append: ' ' | Append: Report.InvoiceBillToAddress.LastName -%}
+                    {%- endif -%}
+                {%- endif -%}
+               <ram:Name><![CDATA[{{ buyerTradePartyName | Trim }}]]></ram:Name>
+                {%- comment -%} [0..1] {%- endcomment -%}
+                {%- comment -%} <ram:SpecifiedLegalOrganization> {%- endcomment -%}
+                    {%- comment -%} BT-47 [0..1]{%- endcomment -%}
+                    {%- comment -%} Eine von einer offiziellen Registrierungsstelle ausgegebene Kennung, die den Käufer als Rechtsträger oder juristische Person identifiziert (Handelsregisternummer) {%- endcomment -%}
+                    {%- comment -%} <ram:ID schemeID="0204">90000000-03083-72</ram:ID> {%- endcomment -%}
+                    {%- comment -%} BT-45 [0..1]{%- endcomment -%}
+                    {%- comment -%} Ein Name, unter dem der Erwerber bekannt ist, sofern abweichend vom Namen des Erwerbers. {%- endcomment -%}
+                    {%- comment -%} <ram:TradingBusinessName>[Buyer trading name]</ram:TradingBusinessName> {%- endcomment -%}
+                {%- comment -%} </ram:SpecifiedLegalOrganization> {%- endcomment -%}
+                {%- comment -%} BG-9 [0..1]{%- endcomment -%}
+                <ram:DefinedTradeContact>
+                    {%- comment -%} BT-56 [0..1]{%- endcomment -%}
+                    {%- comment -%} Ansprechpartner oder Kontaktstelle beim Erwerber (wie z. B. Name einer Person, Abteilungs- oder Bürobezeichnung). {%- endcomment -%}
+                    {%- comment -%} <ram:PersonName>Tina Tester</ram:PersonName> {%- endcomment -%}
+                    {%- comment -%} BT-57 [0..1]{%- endcomment -%}
+                    {%- comment -%} Eine Telefonnummer der Kontaktstelle {%- endcomment -%}
+                    {%- comment -%} <ram:TelephoneUniversalCommunication> {%- endcomment -%}
+                        {%- comment -%} <ram:CompleteNumber>0800 123456</ram:CompleteNumber> {%- endcomment -%}
+                    {%- comment -%} </ram:TelephoneUniversalCommunication> {%- endcomment -%}
+                    {%- comment -%} BT-58 [0..1]{%- endcomment -%}
+                    {%- comment -%} Eine E-Mail-Adresse der Kontaktstelle. E-Mail des Kunden{%- endcomment -%}
+                    <ram:EmailURIUniversalCommunication>
+                        <ram:URIID><![CDATA[{{ Report.InvoiceBillToAddress.EmailAddress }}]]></ram:URIID>
+                    </ram:EmailURIUniversalCommunication>
+                </ram:DefinedTradeContact>
+                {%- comment -%} BG-8 [1]{%- endcomment -%}
+                <ram:PostalTradeAddress>
+                    {%- comment -%} BT-53 [1]{%- endcomment -%}
+                    {%- comment -%} PLZ des Kunden {%- endcomment -%}
+                    <ram:PostcodeCode>{{ Report.InvoiceBillToAddress.PostalCode }}</ram:PostcodeCode>
+                    {%- comment -%} BT-50 [0..1]{%- endcomment -%}
+                    {%- comment -%} Strasse des Kunden {%- endcomment -%}
+                    {%- comment -%} Die Hauptzeile einer Anschrift. Üblicherweise ist dies entweder Strasse und Hausnummer oder der Text „Postfach“ gefolgt von der Postfachnumm {%- endcomment -%}
+                    <ram:LineOne><![CDATA[{{ Report.InvoiceBillToAddress.Address }}]]></ram:LineOne>
+                    {%- comment -%} BT-51 [0..1]{%- endcomment -%}
+                    {%- comment -%} Postfach des Kunden {%- endcomment -%}
+                    {%- comment -%} Eine zusätzliche Adresszeile in einer Anschrift, die verwendet werden kann, um weitere Einzelheiten in Ergänzung zur Hauptzeile anzugeben. {%- endcomment -%}
+                    {%- if Report.InvoiceBillToAddress.AddressSupplement != '' and Report.InvoiceBillToAddress.AddressSupplement != null -%}
+                    <ram:LineTwo><![CDATA[{{ Report.InvoiceBillToAddress.AddressSupplement }}]]></ram:LineTwo>
+                    {%- endif -%}
+                    {%- comment -%} BT-163 {%- endcomment -%}
+                    {%- comment -%} <ram:LineThree>[Buyer address line 3]</ram:LineThree> {%- endcomment -%}
+                    {%- comment -%} BT-52 [1]{%- endcomment -%}
+                    {%- comment -%} Ort des Kunden {%- endcomment -%}
+                    <ram:CityName><![CDATA[{{ Report.InvoiceBillToAddress.City }}]]></ram:CityName>
+                    {%- comment -%} BT-55 [1]{%- endcomment -%}
+                    {%- comment -%} Land des Kunden {%- endcomment -%}
+                    <ram:CountryID>{{ Report.InvoiceBillToAddress.CountryISO }}</ram:CountryID>
+                    {%- comment -%} BT-54 [0..1]{%- endcomment -%}
+                    {%- if  Report.InvoiceBillToAddress.State != null and Report.InvoiceBillToAddress.State != '' -%}
+                    <ram:CountrySubDivisionName><![CDATA[{{ Report.InvoiceBillToAddress.State }}]]></ram:CountrySubDivisionName>
+                    {%- endif -%}
+                </ram:PostalTradeAddress>
+                {%- comment -%} BG-7 [1]{%- endcomment -%}
+                {%- comment -%} BT-49 [1]{%- endcomment -%}
+                <ram:URIUniversalCommunication>
+                    <ram:URIID schemeID="EM"><![CDATA[{{ Report.InvoiceBillToAddress.EmailAddress }}]]></ram:URIID>
+                </ram:URIUniversalCommunication>
+                {%- if Report.InvoiceBillToAddress != null and Report.InvoiceBillToAddress.ValueAddedTaxId != empty -%}
+                <ram:SpecifiedTaxRegistration>
+                    {%- comment -%} BT-48 [0..1]{%- endcomment -%}
+                    {%- comment -%} Steuernummer / USt-ID des Kunden {%- endcomment -%}
+                    {%- capture query %}
+                    SELECT ISNUMERIC ('{{ Report.InvoiceBillToAddress.ValueAddedTaxId  | Replace: "/", "" | Replace: " ", "" | Replace: "-", "" | Replace: "|", "" | Replace: "\\", "" | SqlEscape }}')
+                    {%- endcapture -%}
+                    {%- assign result = query | DirectQueryScalar %}
+                    {%- if result == 0 -%}
+                    <ram:ID schemeID="VA">{{ Report.InvoiceBillToAddress.ValueAddedTaxId  | Replace: "/", "" | Replace: " ", "" | Replace: "-", "" | Replace: "|", "" | Replace: "\\", "" }}</ram:ID>
+                    {%- else -%}
+                    <ram:ID schemeID="FC">{{ Report.InvoiceBillToAddress.ValueAddedTaxId  | Replace: "/", "" | Replace: " ", "" | Replace: "-", "" | Replace: "|", "" | Replace: "\\", "" }}</ram:ID>
+                    {%- endif -%}
+                </ram:SpecifiedTaxRegistration>
+                {%- endif -%}
+            </ram:BuyerTradeParty>
+            {%- comment -%} BT-14 [0..1]]{%- endcomment -%}
+            {%- comment -%} Eine vom Verkäufer ausgegebene Kennung für einen referenzierten Auftrag. {%- endcomment -%}
+            <ram:SellerOrderReferencedDocument>
+                <ram:IssuerAssignedID><![CDATA[{{ Report.SalesOrderNumbers }}]]></ram:IssuerAssignedID>
+            </ram:SellerOrderReferencedDocument>
+            {%- comment -%} BT-13 [0..1]{%- endcomment -%}
+            {%- comment -%} Eine vom Erwerber ausgegebene Kennung für eine referenzierte Bestellung {%- endcomment -%}
+            <ram:BuyerOrderReferencedDocument>
+                {%- if Report.ExternalSalesOrderNumbers != null and Report.ExternalSalesOrderNumbers != '' %}
+                <ram:IssuerAssignedID><![CDATA[{{ Report.ExternalSalesOrderNumbers}}]]></ram:IssuerAssignedID>
+                {%- else -%}
+                <ram:IssuerAssignedID><![CDATA[{{ Report.SalesOrderNumbers}}]]></ram:IssuerAssignedID>
+                {%- endif -%}
+            </ram:BuyerOrderReferencedDocument>
+            {%- comment -%} BT-12 [0..1]{%- endcomment -%}
+            {%- comment -%} Eine eindeutige Bezeichnung des Vertrages (z. B. Vertragsnummer) {%- endcomment -%}
+            {%- comment -%} <ram:ContractReferencedDocument> {%- endcomment -%}
+                {%- comment -%} <ram:IssuerAssignedID>0000000752</ram:IssuerAssignedID> {%- endcomment -%}
+            {%- comment -%} </ram:ContractReferencedDocument> {%- endcomment -%}
+            {%- comment -%} 
+            BG-24 [0..*]
+            <ram:AdditionalReferencedDocument>
+                BT-122 [1]
+                <ram:IssuerAssignedID>01_15_Anhang_01.pdf</ram:IssuerAssignedID>
+                BT-124 [0..1]
+                <ram:URIID>[External document location]</ram:URIID>
+                BT-122 [1]
+                <ram:TypeCode>916</ram:TypeCode>
+                BT-123 [0..1]
+                <ram:Name>Aufschlüsselung der einzelnen Leistungspositionen</ram:Name>
+                BT-125, BT-125-1, BT-125-2 [0..1]
+                <ram:AttachmentBinaryObject mimeCode="application/pdf" filename="01_15_Anhang_01.pdf">BLABLABLABLALBA CODE CODE</ram:AttachmentBinaryObject>
+            </ram:AdditionalReferencedDocument> 
+            {%- endcomment -%}
+            {%- comment -%} BT-17 [0..1]{%- endcomment -%}
+            {%- comment -%} Die Kennung der Ausschreibung oder des Loses auf die/das sich die Rechnung bezieht. {%- endcomment -%}
+            {%- comment -%} <ram:AdditionalReferencedDocument>
+                <ram:IssuerAssignedID>ANG987654321</ram:IssuerAssignedID>
+                <ram:TypeCode>50</ram:TypeCode>
+            </ram:AdditionalReferencedDocument> {%- endcomment -%}
+            {%- comment -%} BT-18 [0..1]{%- endcomment -%}
+            {%- comment -%} Eine vom Verkäufer angegebene Kennung für ein Objekt, auf das sich die Rechnung bezieht (z. B. Zählernummer, Telefonnummer, Kfz-Kennzeichen, versicherte Person, Abonnement-Nummer, Rufnummer). {%- endcomment -%}
+            {%- comment -%} <ram:AdditionalReferencedDocument>
+                <ram:IssuerAssignedID>OK987654321</ram:IssuerAssignedID>
+                <ram:TypeCode>130</ram:TypeCode>
+            </ram:AdditionalReferencedDocument> {%- endcomment -%}
+            {%- comment -%} BT-11 [0..1]{%- endcomment -%}
+            {%- comment -%} Die Kennung eines Projektes, auf das sich die Rechnung bezieht {%- endcomment -%}
+            {%- comment -%} <ram:SpecifiedProcuringProject>
+                <ram:ID>PR12345678</ram:ID>
+                <ram:Name>Project reference</ram:Name>
+            </ram:SpecifiedProcuringProject> {%- endcomment -%}
+        </ram:ApplicableHeaderTradeAgreement>
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- comment -%}                             LIEFERANGABEN                                                       {%- endcomment -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- comment -%} BG-13 [0..1]{%- endcomment -%}
+        <ram:ApplicableHeaderTradeDelivery>
+            <ram:ShipToTradeParty>
+                {%- comment -%} BT-70 [0..1]{%- endcomment -%}
+                {%- comment -%} abweichender Warenempfänger{%- endcomment -%}
+                {%- comment -%} Der Name des Empfängers, an den die Waren geliefert bzw. für den die Dienstleistungen erbracht werden. Das Informationselement ist zu verwenden, wenn der Empfänger vom Erwerber abweicht. {%- endcomment -%}
+                {%- comment -%} Wenn die Waren abgeholt werden, ist die Abholadresse die Lieferadresse. Eine vollständige gültige Anschrift ist anzugeben {%- endcomment -%}
+                {%- assign shipToTradePartyName = '' -%}
+                {%- if Report.InvoiceShipToAddress.Company != null and Report.InvoiceShipToAddress.Company != empty -%}
+                    {%- assign shipToTradePartyName = Report.InvoiceShipToAddress.Company -%}
+                    {%- if Report.InvoiceShipToAddress.CompanySupplement != null and Report.InvoiceShipToAddress.CompanySupplement != empty -%}
+                        {%- assign shipToTradePartyName = shipToTradePartyName | Append: ' ' | Append: Report.InvoiceShipToAddress.CompanySupplement -%}
+                    {%- endif -%}
+                {%- else -%}
+                    {%- if Report.InvoiceShipToAddress.Title != null and Report.InvoiceShipToAddress.Title != empty -%}
+                        {%- assign shipToTradePartyName = Report.InvoiceShipToAddress.Title -%}
+                    {%- endif -%}
+                    {%- if Report.InvoiceShipToAddress.FirstName != null and Report.InvoiceShipToAddress.FirstName != empty -%}
+                        {%- assign shipToTradePartyName = shipToTradePartyName | Append: ' ' | Append: Report.InvoiceShipToAddress.FirstName -%}
+                    {%- endif -%}
+                    {%- if Report.InvoiceShipToAddress.LastName != null and Report.InvoiceShipToAddress.LastName != empty -%}
+                        {%- assign shipToTradePartyName = shipToTradePartyName | Append: ' ' | Append: Report.InvoiceShipToAddress.LastName -%}
+                    {%- endif -%}
+                {%- endif -%}
+                <ram:Name><![CDATA[{{ shipToTradePartyName | Trim }}]]></ram:Name>
+                {%- comment -%} BG-15 [0..1]{%- endcomment -%}
+                <ram:PostalTradeAddress>
+                    {%- comment -%} BT-78 [1]{%- endcomment -%}
+                    <ram:PostcodeCode>{{ Report.InvoiceShipToAddress.PostalCode }}</ram:PostcodeCode> 
+                    {%- comment -%} BT-75 [0..1]{%- endcomment -%}
+                    {%- comment -%} Die Hauptzeile einer Anschrift. Üblicherweise ist dies entweder Strasse und Hausnummer oder der Text „Postfach“ gefolgt von der Postfachnummer {%- endcomment -%}
+                    <ram:LineOne><![CDATA[{{ Report.InvoiceShipToAddress.Address }}]]></ram:LineOne>
+                    {%- comment -%} BT-76 [0..1]{%- endcomment -%}
+                    {%- comment -%} Eine zusätzliche Adresszeile in einer Anschrift, die verwendet werden kann, um weitere Einzelheiten in Ergänzung zur Hauptzeile anzugeben {%- endcomment -%}
+                    {%- if Report.Address.AddressSupplement != '' and Report.Address.AddressSupplement != null -%}
+                    <ram:LineTwo><![CDATA[{{ Report.Address.AddressSupplement }}]]></ram:LineTwo>
+                    {%- endif -%}
+                    {%- comment -%} BT-165 [0..1]{%- endcomment -%}
+                    {%- comment -%} <ram:LineThree>More Details</ram:LineThree> {%- endcomment -%}
+                    {%- comment -%} BT-77 [1]{%- endcomment -%}
+                    <ram:CityName><![CDATA[{{ Report.InvoiceShipToAddress.City }}]]></ram:CityName>
+                    {%- comment -%} BT-80 [1]{%- endcomment -%}
+                    {%- comment -%} (abw.) Empfängerland {%- endcomment -%}
+                    <ram:CountryID>{{ Report.InvoiceShipToAddress.CountryISO }}</ram:CountryID>
+                    {%- comment -%} BT-79 [0..1]{%- endcomment -%}
+                    {%- if  Report.InvoiceShipToAddress.State != null and Report.InvoiceShipToAddress.State != '' -%}
+                    <ram:CountrySubDivisionName><![CDATA[{{ Report.InvoiceShipToAddress.State }}]]></ram:CountrySubDivisionName>
+                    {%- endif -%}
+                </ram:PostalTradeAddress>
+            </ram:ShipToTradeParty>
+            {%- if Report.ExemptFromVAT != 'IGL' and Report.ExemptFromVAT != 'ReverseCharge' -%}
+            <ram:ActualDeliverySupplyChainEvent>
+                {%- comment -%} BT-72 {%- endcomment -%}
+                {%- comment -%} Datum, an dem die Lieferung tatsächlich erfolgt bzw. die Dienstleistung tatsächlich erbracht wird. {%- endcomment -%}
+                <ram:OccurrenceDateTime>
+                    <udt:DateTimeString format="102">{{ serviceDate }}</udt:DateTimeString>
+                    {%- comment -%} tatsächlicher Lieferungszeitpunkt (pro Rechnung) {%- endcomment -%}
+                </ram:OccurrenceDateTime>
+            </ram:ActualDeliverySupplyChainEvent>
+            {%- endif -%}
+            {%- comment -%} BT-16 [0..1]{%- endcomment -%}
+            {%- comment -%} Eine Kennung für eine referenzierte Versandanzeige. {%- endcomment -%}
+            {%- comment -%} <ram:DespatchAdviceReferencedDocument>
+                <ram:IssuerAssignedID>DAR123456789</ram:IssuerAssignedID>
+            </ram:DespatchAdviceReferencedDocument> {%- endcomment -%}
+            {%- comment -%} BT-15 [0..1]{%- endcomment -%}
+            {%- comment -%} Eine Kennung für eine referenzierte Empfangsbestätigung {%- endcomment -%}
+            {%- comment -%} <ram:ReceivingAdviceReferencedDocument>
+                <ram:IssuerAssignedID>RAR123456789</ram:IssuerAssignedID>
+            </ram:ReceivingAdviceReferencedDocument> {%- endcomment -%}
+        </ram:ApplicableHeaderTradeDelivery>
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        {%- comment -%}                             ZAHLUNGSANGABEN                                                     {%- endcomment -%}
+        {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+        <ram:ApplicableHeaderTradeSettlement>
+            {%- comment -%} BT-83 [0..1]{%- endcomment -%}
+            {%- comment -%} Zahlungsreferenz {%- endcomment -%}
+            {%- comment -%} Ein Textwert, der zur Verknüpfung der Zahlung mit der vom Verkäufer ausgestellten Rechnung verwendet wird. {%- endcomment -%}
+            {%- assign firstPayment = Report.InvoicePayments | First -%}
+            {%- if firstPayment != null and firstPayment.ExternalTransactionId != null and firstPayment.ExternalTransactionId != '' -%}
+            <ram:PaymentReference><![CDATA[{{ firstPayment.ExternalTransactionId }}]]></ram:PaymentReference>
+            {%- endif -%}
+            {%- comment -%} BT-5 [1]{%- endcomment -%}
+            {%- comment -%} Währung {%- endcomment -%}
+            {%- comment -%} Die Währung, in der alle Rechnungsbeträge angegeben werden, ausgenommen ist der Umsatzsteuer-Gesamtbetrag, der in der Abrechnungswährung anzugeben ist {%- endcomment -%}
+            <ram:InvoiceCurrencyCode>{{ Report.CurrencyISO}}</ram:InvoiceCurrencyCode>
+            {%- assign isBT6Assigned = 0 -%}
+            {%- comment -%} BT-6 [0..1]{%- endcomment -%}
+            {%- comment -%} Die für die Umsatzsteuer-Abrechnungs- und -Meldezwecke verwendete Währung, die im Land des Verkäufers gültig ist oder verlangt wird {%- endcomment -%}
+            {%- comment -%} <ram:TaxCurrencyCode>GBP</ram:TaxCurrencyCode>    {%- endcomment -%}
+            {%- comment -%} {%- assign isBT6Assigned = 1 %} {%- endcomment -%}
+            {%- comment -%} BG-10 [0..1]{%- endcomment -%}
+            {%- comment -%} Informationen über den Zahlungsempfänge {%- endcomment -%}
+            {%- comment -%} Die Gruppe wird genutzt, wenn der Zahlungsempfänger nicht mit dem Verkäufer identisch ist. {%- endcomment -%}
+            {%- comment -%} <ram:PayeeTradeParty> {%- endcomment -%}
+                {%- comment -%} BT-60 [0..1]{%- endcomment -%}
+                {%- comment -%} <ram:GlobalID schemeID="0088">74</ram:GlobalID> {%- endcomment -%}
+                {%- comment -%} BT-59 [1]{%- endcomment -%}
+                {%- comment -%} Der Name des Zahlungsempfängers. {%- endcomment -%}
+                {%- comment -%} <ram:Name>[Payee name]</ram:Name> {%- endcomment -%}
+                {%- comment -%} <ram:SpecifiedLegalOrganization> {%- endcomment -%}
+                    {%- comment -%} BT-61, BT-61-1 [0..1]{%- endcomment -%}
+                    {%- comment -%} <ram:ID schemeID="0204">90000000-03083-72</ram:ID> {%- endcomment -%}
+                {%- comment -%} </ram:SpecifiedLegalOrganization> {%- endcomment -%}
+            {%- comment -%} </ram:PayeeTradeParty>     {%- endcomment -%}
+            {%- comment -%} BG-16 [1]{%- endcomment -%}
+            <ram:SpecifiedTradeSettlementPaymentMeans>
+                {%- comment -%} BT-81 [1]{%- endcomment -%}
+                {%- comment -%} Zahlungsart {%- endcomment -%}
+                {%- comment -%} Das als Code ausgedrückte erwartete oder genutzte Zahlungsmittel. Hierzu wird auf die Codeliste UNTDID 4461 verwiesen {%- endcomment -%}
+                {%- comment -%} 57 = Standing Agreement: The payment means have been previously agreed between seller and buyer and thus are not stated again. {%- endcomment -%}
+                <ram:TypeCode>57</ram:TypeCode>
+                {%- if Report.PaymentMethodName != null and Report.PaymentMethodName != '' -%}
+                {%- comment -%} BT-82 [0..1]{%- endcomment -%}
+                {%- comment -%} Das in Textform ausgedrückte erwartete oder genutzte Zahlungsmitte {%- endcomment -%}
+                <ram:Information><![CDATA[{{ Report.PaymentMethodName }}]]></ram:Information>
+                {%- endif -%}
+                {%- comment -%} BG-17 [0..*]{%- endcomment -%}
+                {%- comment -%} e Informationen über das Bankkonto geben, auf das die Überweisung zu leisten ist. {%- endcomment -%}
+                <ram:PayeePartyCreditorFinancialAccount>
+                    {%- comment -%} BT-84 [1]{%- endcomment -%}
+                    <ram:IBANID><![CDATA[{{ Report.Company.IBAN }}]]></ram:IBANID>
+                    {%- comment -%} BT-85 [0..1]{%- endcomment -%}
+                    <ram:AccountName><![CDATA[{{ Report.Company.BankName }}]]></ram:AccountName>
+                    {%- comment -%} BT-84 [1]{%- endcomment -%}
+                    <ram:ProprietaryID><![CDATA[{{ Report.Company.IBAN }}]]></ram:ProprietaryID>
+                </ram:PayeePartyCreditorFinancialAccount>
+                <ram:PayeeSpecifiedCreditorFinancialInstitution>
+                    {%- comment -%} BT-86 [0..1]{%- endcomment -%}
+                    {%- comment -%} Die Kennung des Konto führenden Zahlungsdienstleisters. Diese Kennung ergibt sich bei Zahlungen im SEPARaum im Regelfall aus der IBAN.
+                    Für alle Auslandszahlungen,
+                    • außerhalb des SEPA-Raumes wird der Bank Identifier Code (BIC) benötigt. Dies wird durch Code 30 (Credit
+                    transfer (non-SEPA) in "Payment means type code" (BT-81) gekennzeichnet.
+                    • innerhalb des SEPA-Raumes wird der Bank Identifier Code (BIC) nicht benötigt. Es reicht die Angabe der
+                    IBAN. Dies wird durch Code 58 „SCT“ in "Payment means type code" (BT-81) gekennzeichnet. Ausgenommen
+                    sind Zahlungen an Bankverbindungen z. B. in San Marino, Monaco, Schweiz, Saint Pierre und Miquelon: Hier
+                    ist die Angabe des BIC zwingend erforderlich. {%- endcomment -%}
+                    <ram:BICID><![CDATA[{{ Report.Company.BIC }}]]></ram:BICID>
+                </ram:PayeeSpecifiedCreditorFinancialInstitution>
+            </ram:SpecifiedTradeSettlementPaymentMeans>
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%}                             ANGABEN ZUR STEUER  (1:N)                                           {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+             {%- comment -%} BG-23 [1]{%- endcomment -%}
+            {%- assign VATSum = 0.0 -%}
+            {%- for totals in Report.TotalsInvoice -%}
+            {%- assign VATSum = VATSum | Plus: totals.VATSum -%}
+            <ram:ApplicableTradeTax>
+                {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' -%}
+                {%- comment -%} BT-117 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbetrag {%- endcomment -%}
+                <ram:CalculatedAmount>0</ram:CalculatedAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerart {%- endcomment -%}
+                <ram:TypeCode>VAT</ram:TypeCode>
+                {%- comment -%} BT-120 [0..1]{%- endcomment -%}
+                {%- comment -%} Grund der Steuerbefreiung (auf Positionsebene) {%- endcomment -%}
+                <ram:ExemptionReason>Mehrwertsteuerbefreiung außerhalb der EU</ram:ExemptionReason>
+                {%- comment -%} BT-116 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbasisbetrag {%- endcomment -%}
+                <ram:BasisAmount>{{ totals.GrossPriceTotal | Nummer : '0.00', 'en-US' }}</ram:BasisAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerkategorie {%- endcomment -%}
+                <ram:CategoryCode>G</ram:CategoryCode>
+                {%- comment -%} BT-119 [1]{%- endcomment -%}
+                {%- comment -%} Steuersatz {%- endcomment -%}
+                <ram:RateApplicablePercent>0</ram:RateApplicablePercent>
+                {%- endif -%}
+                {%- if Report.ExemptFromVAT == 'IGL' -%}
+                {%- comment -%} BT-117 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbetrag {%- endcomment -%}
+                <ram:CalculatedAmount>0</ram:CalculatedAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerart {%- endcomment -%}
+                <ram:TypeCode>VAT</ram:TypeCode>
+                {%- comment -%} BT-120 [0..1]{%- endcomment -%}
+                {%- comment -%} Grund der Steuerbefreiung (auf Positionsebene) {%- endcomment -%}
+                <ram:ExemptionReason>Mehrwertsteuerbefreiung für die innergemeinschaftliche Lieferung von Waren und Dienstleistungen in der EU</ram:ExemptionReason>
+                {%- comment -%} BT-116 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbasisbetrag {%- endcomment -%}
+                <ram:BasisAmount>{{ totals.GrossPriceTotal | Nummer : '0.00', 'en-US' }}</ram:BasisAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerkategorie {%- endcomment -%}
+                <ram:CategoryCode>K</ram:CategoryCode>
+                {%- comment -%} BT-119 [1]{%- endcomment -%}
+                {%- comment -%} Steuersatz {%- endcomment -%}
+                <ram:RateApplicablePercent>0</ram:RateApplicablePercent>
+                {%- endif -%}
+                {%- if Report.ExemptFromVAT == 'ReverseCharge' -%}
+                {%- comment -%} BT-117 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbetrag {%- endcomment -%}
+                <ram:CalculatedAmount>0</ram:CalculatedAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerart {%- endcomment -%}
+                <ram:TypeCode>VAT</ram:TypeCode>
+                {%- comment -%} BT-120 [0..1]{%- endcomment -%}
+                {%- comment -%} Grund der Steuerbefreiung (auf Positionsebene) {%- endcomment -%}
+                <ram:ExemptionReason>Mehrwertsteuerbefreiung</ram:ExemptionReason>
+                {%- comment -%} BT-116 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbasisbetrag {%- endcomment -%}
+                <ram:BasisAmount>{{ totals.GrossPriceTotal | Nummer : '0.00', 'en-US' }}</ram:BasisAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerkategorie {%- endcomment -%}
+                <ram:CategoryCode>AE</ram:CategoryCode>
+                {%- comment -%} BT-119 [1]{%- endcomment -%}
+                {%- comment -%} Steuersatz {%- endcomment -%}
+                <ram:RateApplicablePercent>0</ram:RateApplicablePercent>
+                {%- endif -%}
+                {%- if Report.ExemptFromVAT == '' -%}
+                {%- comment -%} BT-117 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbetrag {%- endcomment -%}
+                <ram:CalculatedAmount>{{ totals.VATSum | Nummer: '0.00','en-US' }}</ram:CalculatedAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerart {%- endcomment -%}
+                <ram:TypeCode>VAT</ram:TypeCode>
+                {%- comment -%} BT-116 [1]{%- endcomment -%}
+                {%- comment -%} Steuerbasisbetrag {%- endcomment -%}
+                <ram:BasisAmount>{{ totals.NetPriceTotal | Nummer : '0.00', 'en-US' }}</ram:BasisAmount>
+                {%- comment -%} BT-118 [1]{%- endcomment -%}
+                {%- comment -%} Steuerkategorie {%- endcomment -%}
+                {%- if totals.VATRate == 0 -%}
+                <ram:CategoryCode>Z</ram:CategoryCode>
+                {%- else -%}
+                <ram:CategoryCode>S</ram:CategoryCode>
+                {%- endif -%}
+                {%- comment -%} BT-119 [1]{%- endcomment -%}
+                {%- comment -%} Steuersatz {%- endcomment -%}
+                <ram:RateApplicablePercent>{{ totals.VATRate | Nummer: '0.00','en-US' }}</ram:RateApplicablePercent> 
+                {%- endif -%}
+            </ram:ApplicableTradeTax>
+            {%- comment -%} BG-14 [0..1]{%- endcomment -%}
+            {%- if Report.ExemptFromVAT == 'IGL' -%}
+            <ram:BillingSpecifiedPeriod>
+                {%- comment -%} BT-73 [0..1]{%- endcomment -%}
+                <ram:StartDateTime>
+                    <udt:DateTimeString format="102">{{ serviceDate }}</udt:DateTimeString>
+                </ram:StartDateTime>
+                {%- comment -%} BT-74 [0..1]{%- endcomment -%}
+                <ram:EndDateTime>
+                    <udt:DateTimeString format="102">{{ serviceDate }}</udt:DateTimeString>
+                </ram:EndDateTime>
+            </ram:BillingSpecifiedPeriod>
+            {%- endif -%}
+            {%- endfor -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%}                             GUTSCHEINE/RABATTE                                                  {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- for position in Report.InvoicePosition -%}
+            {%- if  position.NetPricePerUnit < 0 -%}
+            {%- assign NetPricePerUnit = position.TotalNetPrice | Times: -1 | Round: 2 -%}
+                {%- comment -%} Umsatzsteuerkennzeichen für Rabatte und Gutscheine {%- endcomment -%}
+                {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' -%}
+                {%- assign categoryCode = 'G'-%}
+                {%- elsif Report.ExemptFromVAT == 'IGL' -%}
+                {%- assign categoryCode = 'K'-%}
+                {%- elsif Report.ExemptFromVAT == 'ReverseCharge' -%}
+                {%- assign categoryCode = 'AE'-%}
+                {%- elsif Report.ExemptFromVAT == '' and position.VATRate == 0 -%}
+                {%- assign categoryCode = 'Z'-%}
+                {%- else -%}
+                {%- assign categoryCode = 'S'-%}
+                {%- endif -%}
+                {%- if position.PositionType == 'Not Implemented' -%}
+                <ram:SpecifiedTradeAllowanceCharge>
+                    <ram:ChargeIndicator>
+                        <udt:Indicator>true</udt:Indicator>
+                    </ram:ChargeIndicator>
+                    {%- comment -%} Charge : Gebühr, Belastung, Zuschlag {%- endcomment -%}
+                    {%- comment -%} BT-99 [1]{%- endcomment -%}
+                    {%- comment -%} Der Betrag einer Abgabe ohne die Umsatzsteuer {%- endcomment -%}
+                    {%- assign sumOfInvoiceineNetAmountBT99 = NetPricePerUnit | Plus : sumOfInvoiceineNetAmountBT99 -%}
+                    <ram:ActualAmount>{{ NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
+                    {%- comment -%} BT-100 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Grundbetrag, der in Verbindung mit dem "Document level charge percentage" (BT-101) zur Berechnung des "Document level charge amount" (BT-99) verwendet werden kann (Bemessungsgrundlage). {%- endcomment -%}
+                    {%- comment -%} <ram:BasisAmount>0</ram:BasisAmount> {%- endcomment -%}
+                    {%- comment -%} Der Prozentsatz, der in Verbindung mit dem "Document level charge base amount" (BT-100) zur Berechnung des "Document level charge amount" (BT-99) verwendet werden kann. {%- endcomment -%}
+                    {%- comment -%} BT-101 [0..1]{%- endcomment -%}
+                    {%- comment -%} <ram:CalculationPercent>0</ram:CalculationPercent> {%- endcomment -%}
+                    {%- comment -%} BT-105 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der als Code angegebene Grund für die Abgaben auf der Dokumentenebene. {%- endcomment -%}
+                    {%- comment -%} 95 = Discount {%- endcomment -%}
+                    <ram:ReasonCode>95</ram:ReasonCode>
+                    {%- comment -%} BT-104 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der in Textform angegebene Grund für die Abgaben auf der Dokumentenebene. {%- endcomment -%}
+                    <ram:Reason><![CDATA[{{ position.Name }}]]></ram:Reason>
+                    <ram:CategoryTradeTax>
+                        {%- comment -%} BT-102 [1]{%- endcomment -%}
+                        {%- comment -%} Ein Code für das Umsatzsteuermerkmal dieser Elementgruppe {%- endcomment -%}
+                        <ram:TypeCode>VAT</ram:TypeCode>
+                        {%- comment -%} BT-102 [1]{%- endcomment -%}
+                        {%- comment -%} Ein Code für das Umsatzsteuermerkmal dieser Elementgruppe {%- endcomment -%}
+                        <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
+                        {%- comment -%} BT-103 [0..1]{%- endcomment -%}
+                        {%- comment -%} Der Umsatzsteuersatz, dargestellt als Prozentsatz, der für die Abgaben auf der Dokumentenebene "Document level charge amount" (BT-99) gilt {%- endcomment -%}
+                        <ram:RateApplicablePercent>{{ position.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
+                    </ram:CategoryTradeTax>
+                </ram:SpecifiedTradeAllowanceCharge>
+                {%- elsif  position.PositionType == 'SinglePurposeVoucherRedemption' or position.PositionType == 'Coupon' -%}
+                {%- comment -%} Gutschein eingelöst {%- endcomment -%}
+                <ram:SpecifiedTradeAllowanceCharge>
+                    <ram:ChargeIndicator>
+                        <udt:Indicator>false</udt:Indicator>
+                    </ram:ChargeIndicator>
+                    {%- comment -%} Allowance : Wertberichtigung Preisnachlass, Abzug  {%- endcomment -%}
+                    {%- comment -%} BT-92 [1]{%- endcomment -%}
+                    {%- comment -%} Der Nachlassbetrag ohne Umsatzsteuer {%- endcomment -%}
+                    {%- assign sumOfInvoiceineNetAmountBT92 = NetPricePerUnit | Plus : sumOfInvoiceineNetAmountBT92 -%}
+                    <ram:ActualAmount>{{ NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
+                    {%- comment -%} BT-93 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Grundbetrag, der in Verbindung mit der "Document level allowance percentage" (BT-94) zur Berechnung des "Document level allowance amount" (BT-92) verwendet werden kann. {%- endcomment -%}
+                    {%- comment -%} <ram:BasisAmount>{{ NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:BasisAmount> {%- endcomment -%}
+                    {%- comment -%} BT-94 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Prozentsatz, der in Verbindung mit dem "Document level allowance base amount" (BT-93) zur Berechnung des "Document level allowance amount" (BT-92) verwendet werden kann. {%- endcomment -%}
+                    {%- comment -%} <ram:CalculationPercent>0</ram:CalculationPercent> {%- endcomment -%}
+                    {%- comment -%} BT-98 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der als Code angegebene Grund für den "Document level allowance amount" (BT-92) {%- endcomment -%}
+                    <ram:ReasonCode>95</ram:ReasonCode>
+                    {%- comment -%} BT-97 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der in Textform angegebene Grund für den "Document level allowance amount" (BT-92) {%- endcomment -%}
+                    {%- comment -%} <ram:Reason>Fixed long term</ram:Reason> {%- endcomment -%}
+                    <ram:CategoryTradeTax>
+                        {%- comment -%} BT-95 [1]{%- endcomment -%}
+                        {%- comment -%} Ein Code für das Umsatzsteuermerkmal, das auf den "Document level allowance amount" (BT-92) anzuwenden ist. {%- endcomment -%}
+                        <ram:TypeCode>VAT</ram:TypeCode>
+                        {%- comment -%} BT-95 [1]{%- endcomment -%}
+                        {%- comment -%} Ein Code für das Umsatzsteuermerkmal, das auf den "Document level allowance amount" (BT-92) anzuwenden ist. {%- endcomment -%}
+                        <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
+                        {%- comment -%} BT-96 [0..1]{%- endcomment -%}
+                        {%- comment -%} Der für den "Document level allowance amount" (BT-92) geltende und in Prozent angegebene Umsatzsteuersatz. {%- endcomment -%}
+                        <ram:RateApplicablePercent>{{ position.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
+                    </ram:CategoryTradeTax>
+                </ram:SpecifiedTradeAllowanceCharge>
+                {%- elsif  position.PositionType == '' or position.PositionType == 'Item' -%}
+                {%- comment -%} Freiposition oder Artikel (z. B. Sonderrabatt) mit negativem Wert {%- endcomment -%}
+                <ram:SpecifiedTradeAllowanceCharge>
+                    <ram:ChargeIndicator>
+                        <udt:Indicator>false</udt:Indicator>
+                    </ram:ChargeIndicator>
+                    {%- comment -%} Allowance : Wertberichtigung Preisnachlass, Abzug  {%- endcomment -%}
+                    {%- comment -%} BT-92 [1]{%- endcomment -%}
+                    {%- comment -%} Der Nachlassbetrag ohne Umsatzsteuer {%- endcomment -%}
+                    {%- assign sumOfInvoiceineNetAmountBT92 = NetPricePerUnit | Plus : sumOfInvoiceineNetAmountBT92 -%}
+                    <ram:ActualAmount>{{ NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
+                    {%- comment -%} BT-93 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Grundbetrag, der in Verbindung mit der "Document level allowance percentage" (BT-94) zur Berechnung des "Document level allowance amount" (BT-92) verwendet werden kann. {%- endcomment -%}
+                    {%- comment -%} <ram:BasisAmount>{{ NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:BasisAmount> {%- endcomment -%}
+                    {%- comment -%} BT-94 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der Prozentsatz, der in Verbindung mit dem "Document level allowance base amount" (BT-93) zur Berechnung des "Document level allowance amount" (BT-92) verwendet werden kann. {%- endcomment -%}
+                    {%- comment -%} <ram:CalculationPercent>0</ram:CalculationPercent> {%- endcomment -%}
+                    {%- comment -%} BT-98 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der als Code angegebene Grund für den "Document level allowance amount" (BT-92) {%- endcomment -%}
+                    <ram:ReasonCode>95</ram:ReasonCode>
+                    {%- comment -%} BT-97 [0..1]{%- endcomment -%}
+                    {%- comment -%} Der in Textform angegebene Grund für den "Document level allowance amount" (BT-92) {%- endcomment -%}
+                    <ram:Reason><![CDATA[{{ position.Name }}]]></ram:Reason>
+                    <ram:CategoryTradeTax>
+                        {%- comment -%} BT-95 [1]{%- endcomment -%}
+                        {%- comment -%} Ein Code für das Umsatzsteuermerkmal, das auf den "Document level allowance amount" (BT-92) anzuwenden ist. {%- endcomment -%}
+                        <ram:TypeCode>VAT</ram:TypeCode>
+                        {%- comment -%} BT-95 [1]{%- endcomment -%}
+                        {%- comment -%} Ein Code für das Umsatzsteuermerkmal, das auf den "Document level allowance amount" (BT-92) anzuwenden ist. {%- endcomment -%}
+                        <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
+                        {%- comment -%} BT-96 [0..1]{%- endcomment -%}
+                        {%- comment -%} Der für den "Document level allowance amount" (BT-92) geltende und in Prozent angegebene Umsatzsteuersatz. {%- endcomment -%}
+                        <ram:RateApplicablePercent>{{ position.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
+                    </ram:CategoryTradeTax>
+                </ram:SpecifiedTradeAllowanceCharge>
+                {%- else -%}
+                {%- comment -%}
+                    <ram:SpecifiedTradeAllowanceCharge>
+                        <ram:ChargeIndicator>
+                            <udt:Indicator>false</udt:Indicator>
+                        </ram:ChargeIndicator>
+                        {%- comment -%} Allowance : Wertberichtigung Preisnachlass, Abzug  {%- endcomment -%}
+                        {%- comment -%} BT-92 [1]{%- endcomment -%}
+                        {%- comment -%} Der Nachlassbetrag ohne Umsatzsteuer {%- endcomment -%}
+                        {%- assign sumOfInvoiceineNetAmountBT92 = NetPricePerUnit | Plus : sumOfInvoiceineNetAmountBT92 -%}
+                        <ram:ActualAmount>{{ NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
+                        {%- comment -%} BT-93 [0..1]{%- endcomment -%}
+                        {%- comment -%} Der Grundbetrag, der in Verbindung mit der "Document level allowance percentage" (BT-94) zur Berechnung des "Document level allowance amount" (BT-92) verwendet werden kann. {%- endcomment -%}
+                        {%- comment -%} <ram:BasisAmount>{{ NetPricePerUnit | Nummer : '0.00', 'en-US' }}</ram:BasisAmount> {%- endcomment -%}
+                        {%- comment -%} BT-94 [0..1]{%- endcomment -%}
+                        {%- comment -%} Der Prozentsatz, der in Verbindung mit dem "Document level allowance base amount" (BT-93) zur Berechnung des "Document level allowance amount" (BT-92) verwendet werden kann. {%- endcomment -%}
+                        {%- comment -%} <ram:CalculationPercent>0</ram:CalculationPercent> {%- endcomment -%}
+                        {%- comment -%} BT-98 [0..1]{%- endcomment -%}
+                        {%- comment -%} Der als Code angegebene Grund für den "Document level allowance amount" (BT-92) {%- endcomment -%}
+                        <ram:ReasonCode>95</ram:ReasonCode>
+                        {%- comment -%} BT-97 [0..1]{%- endcomment -%}
+                        {%- comment -%} Der in Textform angegebene Grund für den "Document level allowance amount" (BT-92) {%- endcomment -%}
+                        {%- comment -%} <ram:Reason>Fixed long term</ram:Reason> {%- endcomment -%}
+                        <ram:CategoryTradeTax>
+                            {%- comment -%} BT-95 [1]{%- endcomment -%}
+                            {%- comment -%} Ein Code für das Umsatzsteuermerkmal, das auf den "Document level allowance amount" (BT-92) anzuwenden ist. {%- endcomment -%}
+                            <ram:TypeCode>VAT</ram:TypeCode>
+                            {%- comment -%} BT-95 [1]{%- endcomment -%}
+                            {%- comment -%} Ein Code für das Umsatzsteuermerkmal, das auf den "Document level allowance amount" (BT-92) anzuwenden ist. {%- endcomment -%}
+                            <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
+                            {%- comment -%} BT-96 [0..1]{%- endcomment -%}
+                            {%- comment -%} Der für den "Document level allowance amount" (BT-92) geltende und in Prozent angegebene Umsatzsteuersatz. {%- endcomment -%}
+                            <ram:RateApplicablePercent>{{ position.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
+                        </ram:CategoryTradeTax>
+                    </ram:SpecifiedTradeAllowanceCharge>
+                {%- endcomment -%}
+                {%- endif -%}
+            {%- endif -%}
+            {%- endfor -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%}      RUNDUNGSAUSGLEICH JE STEUERSATZ (Meesenburg 15.12.2026)                                    {%- endcomment -%}
+            {%- comment -%} Die Wawi bildet die Summen je Steuersatz aus ungerundeten Positionen (4 Stellen). Weicht die Summe der    {%- endcomment -%}
+            {%- comment -%} gerundeten Positionen davon ab, gleicht ein Zu- bzw. Abschlag "Rundungsdifferenz" aus. So bleiben Netto, {%- endcomment -%}
+            {%- comment -%} Steuer und Brutto gleich wie im PDF. Nur bis 10 Cent: groessere Abweichungen sind echte Fehler und        {%- endcomment -%}
+            {%- comment -%} sollen bei der Pruefung auffallen.                                                                      {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- for totals in Report.TotalsInvoice -%}
+                {%- if Report.ExemptFromVAT == '' -%}
+                {%- assign rateBase = totals.NetPriceTotal | Round: 2 -%}
+                {%- else -%}
+                {%- assign rateBase = totals.GrossPriceTotal | Round: 2 -%}
+                {%- endif -%}
+                {%- assign rateSum = 0.00 -%}
+                {%- for position in Report.InvoicePosition -%}
+                    {%- if position.VATRate == totals.VATRate -%}
+                        {%- if position.NetPricePerUnit >= 0 -%}
+                            {%- if Report.ExemptFromVAT == '' -%}
+                            {%- assign lineValue = position.TotalNetPrice | Round: 2 -%}
+                            {%- else -%}
+                            {%- assign lineValue = position.TotalGrossPrice | Round: 2 -%}
+                            {%- endif -%}
+                            {%- assign rateSum = rateSum | Plus : lineValue -%}
+                        {%- else -%}
+                            {%- assign lineValue = position.TotalNetPrice | Times: -1 | Round: 2 -%}
+                            {%- if position.PositionType == 'Not Implemented' -%}
+                            {%- assign rateSum = rateSum | Plus : lineValue -%}
+                            {%- elsif position.PositionType == 'SinglePurposeVoucherRedemption' or position.PositionType == 'Coupon' or position.PositionType == '' or position.PositionType == 'Item' -%}
+                            {%- assign rateSum = rateSum | Minus : lineValue -%}
+                            {%- endif -%}
+                        {%- endif -%}
+                    {%- endif -%}
+                {%- endfor -%}
+                {%- assign roundingDiff = rateBase | Minus : rateSum | Round: 2 -%}
+                {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' -%}
+                {%- assign categoryCode = 'G'-%}
+                {%- elsif Report.ExemptFromVAT == 'IGL' -%}
+                {%- assign categoryCode = 'K'-%}
+                {%- elsif Report.ExemptFromVAT == 'ReverseCharge' -%}
+                {%- assign categoryCode = 'AE'-%}
+                {%- elsif totals.VATRate == 0 -%}
+                {%- assign categoryCode = 'Z'-%}
+                {%- else -%}
+                {%- assign categoryCode = 'S'-%}
+                {%- endif -%}
+                {%- if roundingDiff > 0 and roundingDiff <= 0.10 -%}
+                {%- assign roundingAmount = roundingDiff -%}
+                <ram:SpecifiedTradeAllowanceCharge>
+                    <ram:ChargeIndicator>
+                        <udt:Indicator>true</udt:Indicator>
+                    </ram:ChargeIndicator>
+                    {%- assign sumOfInvoiceineNetAmountBT99 = roundingAmount | Plus : sumOfInvoiceineNetAmountBT99 -%}
+                    <ram:ActualAmount>{{ roundingAmount | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
+                    <ram:ReasonCode>ZZZ</ram:ReasonCode>
+                    <ram:Reason>Rundungsdifferenz</ram:Reason>
+                    <ram:CategoryTradeTax>
+                        <ram:TypeCode>VAT</ram:TypeCode>
+                        <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
+                        <ram:RateApplicablePercent>{{ totals.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
+                    </ram:CategoryTradeTax>
+                </ram:SpecifiedTradeAllowanceCharge>
+                {%- elsif roundingDiff < 0 and roundingDiff >= -0.10 -%}
+                {%- assign roundingAmount = roundingDiff | Times: -1 -%}
+                <ram:SpecifiedTradeAllowanceCharge>
+                    <ram:ChargeIndicator>
+                        <udt:Indicator>false</udt:Indicator>
+                    </ram:ChargeIndicator>
+                    {%- assign sumOfInvoiceineNetAmountBT92 = roundingAmount | Plus : sumOfInvoiceineNetAmountBT92 -%}
+                    <ram:ActualAmount>{{ roundingAmount | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
+                    <ram:ReasonCode>95</ram:ReasonCode>
+                    <ram:Reason>Rundungsdifferenz</ram:Reason>
+                    <ram:CategoryTradeTax>
+                        <ram:TypeCode>VAT</ram:TypeCode>
+                        <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
+                        <ram:RateApplicablePercent>{{ totals.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
+                    </ram:CategoryTradeTax>
+                </ram:SpecifiedTradeAllowanceCharge>
+                {%- endif -%}
+            {%- endfor -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%}                             ZAHLUNGSBEDINGUNGEN                                                 {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            <ram:SpecifiedTradePaymentTerms>
+            {%- capture query %}
+            SELECT tRechnung.nSkontoInTage FROM Rechnung.tRechnung
+            WHERE tRechnung.kRechnung = {{ Report.InternalId | SqlEscape }}
+            {%- endcapture -%}
+            {%- assign result = query | DirectQueryScalar -%}
+            {%- assign skontoDays = result -%}
+            {%- capture query %}
+            SELECT tRechnung.fSkonto FROM Rechnung.tRechnung
+            WHERE tRechnung.kRechnung = {{ Report.InternalId | SqlEscape }}
+            {%- endcapture -%}
+            {%- assign result = query | DirectQueryScalar -%}
+            {%- assign skontoPercent = result -%}
+            {%- if skontoDays != null and skontoDays != '' and skontoDays != '0' -%}
+                {%- comment -%} BT-20 [0..1]{%- endcomment -%}
+                {%- comment -%} 1. Zahlungsbedinung {%- endcomment -%}
+                {%- comment -%} Eine Textbeschreibung der Zahlungsbedingungen, die für den fälligen Zahlungsbetrag gelten (einschließlich Beschreibung möglicher Skontobedingungen). {%- endcomment -%}
+                <ram:Description>
+                #SKONTO#TAGE={{skontoDays}}#PROZENT={{ skontoPercent | Nummer : '0.00', 'en-US' }}#
+                </ram:Description>
+            {%- endif -%}
+                {%- comment -%} BT-9 {%- endcomment -%}
+                {%- comment -%} Das Fälligkeitsdatum des Rechnungsbetrages. {%- endcomment -%}
+                    {%- comment -%} Anmerkung: Das Fälligkeitsdatum stellt das Fälligkeitsdatum der Nettozahlung dar. Für Teilzahlungen ist dies der {%- endcomment -%}
+                    {%- comment -%} Zeitpunkt der ersten Zahlung. Die zugehörige Beschreibung von komplexeren Zahlungsbedingungen kann im Element "Payment terms" (BT-20) übergeben werden {%- endcomment -%}
+                 {%- comment -%} Netto-Fälligkeit {%- endcomment -%}
+                <ram:DueDateDateTime>
+                    <udt:DateTimeString format="102">{{ Report.InvoicePaymentInformation.TransferDueDate | Datum: 'yyyyMMdd' }}</udt:DateTimeString>
+                </ram:DueDateDateTime>
+            </ram:SpecifiedTradePaymentTerms>
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%}                             BELEGSUMMEN                                                         {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' or Report.ExemptFromVAT == 'IGL' or Report.ExemptFromVAT == 'ReverseCharge' -%}
+                {%- comment -%} BT-106 [1]{%- endcomment -%}
+                {%- comment -%} Summe aller "Invoice line net amount" (BT-131) der Rechnung. {%- endcomment -%}
+                {%- comment -%} Summe Rechnungspositionen {%- endcomment -%}
+                {%- comment -%} <ram:LineTotalAmount>{{ Report.TotalGrossPrice | Nummer : '0.00', 'en-US' }}</ram:LineTotalAmount> {%- endcomment -%}
+                <ram:LineTotalAmount>{{ sumOfInvoiceineNetAmountBT131 | Nummer : '0.00', 'en-US' }}</ram:LineTotalAmount>
+                {%- comment -%} BT-108 [0..1]{%- endcomment -%}
+                {%- comment -%} Summe aller in der Rechnung enthaltenen "Document level charge amount" (BT-99). {%- endcomment -%}
+                <ram:ChargeTotalAmount>{{ sumOfInvoiceineNetAmountBT99 | Nummer : '0.00', 'en-US' }}</ram:ChargeTotalAmount>
+                {%- comment -%} BT-107 [0..1]{%- endcomment -%}
+                {%- comment -%} Summe aller in der Rechnung enthaltenen "Document level allowance amount" (BT-92). {%- endcomment -%}
+                <ram:AllowanceTotalAmount>{{ sumOfInvoiceineNetAmountBT92 | Nummer : '0.00', 'en-US' }}</ram:AllowanceTotalAmount>
+                {%- comment -%} BT-109 [1]{%- endcomment -%}
+                {%- comment -%} Der Gesamtbetrag der Rechnung ohne Umsatzsteuer. {%- endcomment -%}
+                {%- comment -%} Rechnungssumme ohne USt {%- endcomment -%}
+                <ram:TaxBasisTotalAmount>{{ Report.TotalGrossPrice | Nummer : '0.00', 'en-US' }}</ram:TaxBasisTotalAmount>
+                {%- comment -%} BT-110 [0..1]{%- endcomment -%}
+                {%- comment -%} Der Gesamtbetrag der Umsatzsteuer für die Rechnung. {%- endcomment -%}
+                {%- comment -%} Steuergesamtbetrag {%- endcomment -%}
+                <ram:TaxTotalAmount currencyID="{{ Report.CurrencyISO }}">0</ram:TaxTotalAmount>
+                {%- if isBT6Assigned == 1 -%}    
+                {%- comment -%} BT-111 [0..1]{%- endcomment -%}
+                {%- comment -%} Der Umsatzsteuergesamtbetrag, angegeben in der Abrechnungswährung, die im Land des Verkäufers gültig ist oder verlangt wird. {%- endcomment -%}
+                {%- comment -%} <ram:TaxTotalAmount currencyID="GBP">2048.44</ram:TaxTotalAmount> {%- endcomment -%}
+                {%- endif -%}
+                {%- comment -%} BT-114 [0..1]{%- endcomment -%}
+                {%- comment -%} Der Betrag, um den der Rechnungsbetrag gerundet wurde. {%- endcomment -%}
+                {%- comment -%} <ram:RoundingAmount>{{ sumOfInvoiceineNetAmountBT131 | Minus: Report.TotalGrossPrice | Nummer : '0.00', 'en-US' }}</ram:RoundingAmount> {%- endcomment -%}
+                {%- comment -%} BT-112 [1]{%- endcomment -%}
+                {%- comment -%} Der Gesamtbetrag der Rechnung mit Umsatzsteuer {%- endcomment -%}
+                {%- comment -%} Rechnungsbetrag brutto {%- endcomment -%}
+                <ram:GrandTotalAmount>{{ Report.TotalGrossPrice | Nummer : '0.00', 'en-US' }}</ram:GrandTotalAmount>
+                {%- endif -%}
+                {%- if Report.ExemptFromVAT == '' -%}
+                {%- comment -%} BT-106 [1]{%- endcomment -%}
+                {%- comment -%} Summe aller "Invoice line net amount" (BT-131) der Rechnung. {%- endcomment -%}
+                {%- comment -%} Summe Rechnungspositionen {%- endcomment -%}
+                <ram:LineTotalAmount>{{ sumOfInvoiceineNetAmountBT131 | Nummer : '0.00', 'en-US' }}</ram:LineTotalAmount>
+                {%- comment -%} BT-108 [0..1]{%- endcomment -%}
+                {%- comment -%} Summe aller in der Rechnung enthaltenen "Document level charge amount" (BT-99). {%- endcomment -%}
+                <ram:ChargeTotalAmount>{{ sumOfInvoiceineNetAmountBT99 | Nummer : '0.00', 'en-US' }}</ram:ChargeTotalAmount>
+                {%- comment -%} BT-107 [0..1]{%- endcomment -%}
+                {%- comment -%} Summe aller in der Rechnung enthaltenen "Document level allowance amount" (BT-92). {%- endcomment -%}
+                <ram:AllowanceTotalAmount>{{ sumOfInvoiceineNetAmountBT92 | Nummer : '0.00', 'en-US' }}</ram:AllowanceTotalAmount>
+                {%- comment -%} BT-109 [1]{%- endcomment -%}
+                {%- comment -%} Der Gesamtbetrag der Rechnung ohne Umsatzsteuer. {%- endcomment -%}
+                {%- comment -%} Rechnungssumme ohne USt {%- endcomment -%}
+                <ram:TaxBasisTotalAmount>{{ Report.TotalNetPrice | Nummer : '0.00', 'en-US' }}</ram:TaxBasisTotalAmount>
+                {%- comment -%} BT-110 [0..1]{%- endcomment -%}
+                 {%- comment -%} Der Gesamtbetrag der Umsatzsteuer für die Rechnung. {%- endcomment -%}
+                {%- comment -%} Steuergesamtbetrag {%- endcomment -%}
+                <ram:TaxTotalAmount currencyID="{{ Report.CurrencyISO }}">{{ VATSum | Nummer: '0.00','en-US' }}</ram:TaxTotalAmount>
+                {%- comment -%} BT-111 [0..1]{%- endcomment -%}
+                {%- comment -%} Der Umsatzsteuergesamtbetrag, angegeben in der Abrechnungswährung, die im Land des Verkäufers gültig ist oder verlangt wird. {%- endcomment -%}
+                {%- comment -%} <ram:TaxTotalAmount currencyID="GBP">2048.44</ram:TaxTotalAmount> {%- endcomment -%}
+                {%- comment -%} BT-114 [0..1]{%- endcomment -%}
+                {%- comment -%} Der Betrag, um den der Rechnungsbetrag gerundet wurde. {%- endcomment -%}
+                {%- comment -%} <ram:RoundingAmount>{{ sumOfInvoiceineNetAmountBT131 | Minus: Report.TotalNetPrice | Nummer : '0.00', 'en-US' }}</ram:RoundingAmount> {%- endcomment -%}
+                {%- comment -%} BT-112 [1]{%- endcomment -%}
+                {%- comment -%} Der Gesamtbetrag der Rechnung mit Umsatzsteuer {%- endcomment -%}
+                {%- comment -%} Rechnungsbetrag brutto {%- endcomment -%}
+                <ram:GrandTotalAmount>{{ Report.TotalNetPrice | Plus: VATSum | Nummer : '0.00', 'en-US' }}</ram:GrandTotalAmount>
+                {%- endif -%}
+                {%- assign totalPayment = 0.0 -%}
+                {%- for InvoicePayment in Report.InvoicePayments -%}
+                {%- assign totalPayment = totalPayment | Plus: InvoicePayment.Value -%}
+                {%- endfor -%}
+                {%- comment -%} BT-113 [0..1]{%- endcomment -%}
+                {%- comment -%} Summe bereits gezahlter Beträge {%- endcomment -%}
+                {%- comment -%} erhaltene / geleistete Anzahlungen {%- endcomment -%}
+                <ram:TotalPrepaidAmount>{{ totalPayment | Nummer : '0.00', 'en-US' }}</ram:TotalPrepaidAmount>
+                {%- comment -%} BT-115 [1]{%- endcomment -%}
+                {%- comment -%} Der ausstehende Betrag, der zu zahlen ist. {%- endcomment -%}
+                    {%- comment -%} Anmerkung: Dieser Betrag ist der "Invoice total amount with VAT" (BT-112) abzüglich des "Paid amount" (BT-113). Im Falle einer vollständig beglichenen Rechnung ist dieser Betrag gleich null. Der Betrag ist negativ, falls {%- endcomment -%}
+                    {%- comment -%} der "Paid amount" (BT-113) größer als der "Invoice total amount with VAT" (BT-112) ist  {%- endcomment -%}
+                {%- comment -%} Zahlbetrag {%- endcomment -%}
+                <ram:DuePayableAmount>{{ Report.TotalNetPrice | Plus: VATSum | Minus: totalPayment | Nummer : '0.00', 'en-US' }}</ram:DuePayableAmount>
+            </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%}                             SONSTIGES                                                           {%- endcomment -%}
+            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+            {%- comment -%} BT-19 {%- endcomment -%}
+            {%- comment -%} Debitorenkontonummer - 9 - stelliges Personenkonto {%- endcomment -%}
+            {%- comment -%} Ein Textwert, der angibt, an welcher Stelle die betreffenden Daten in den Finanzkonten des Erwerbers zu buchen sind. {%- endcomment -%}
+            <ram:ReceivableSpecifiedTradeAccountingAccount>
+                <ram:ID>{{ Report.Customer.AccountsReceivableNumber }}</ram:ID>
+            </ram:ReceivableSpecifiedTradeAccountingAccount>
+            {%- comment -%} BG-3  [0..*] {%- endcomment -%}
+            {%- comment -%} Eine Gruppe von Informationselementen, die Informationen über eine oder mehrere vorausgegangene Rechnung(en) enthalten.
+            Hinweise:
+            Das Informationselement ist zu verwenden, wenn eine vorangegangene Rechnung korrigiert
+            wird, eine Abschlussrechnung auf vorangegangene Teilrechnungen Bezug nimmt oder eine
+            Abschlussrechnung auf vorangegangene Vorauszahlungsrechnungen Bezug nimmt. {%- endcomment -%}
+            {%- comment -%} <ram:InvoiceReferencedDocument>                                {%- endcomment -%}
+                {%- comment -%} BT-25 [1]{%- endcomment -%}
+                {%- comment -%} Die Kennung der vorausgegangenen Rechnung, auf die Bezug genommen wird. {%- endcomment -%}
+                {%- comment -%} <ram:IssuerAssignedID>PIR1234567890</ram:IssuerAssignedID> {%- endcomment -%}
+                {%- comment -%} BT-26 {%- endcomment -%}
+                {%- comment -%} Das Datum, zu dem die vorausgegangene Rechnung ausgestellt wurde.
+                    Anmerkung: Für den Fall, dass die Nummer der vorausgegangenen Rechnung (Preceding invoice identifier) nicht
+                    eindeutig ist, soll das Datum der vorausgegangenen Rechnung "Preceding Invoice issue date" (BT-26) angegeben werden. 
+                {%- endcomment -%}
+                {%- comment -%} <ram:FormattedIssueDateTime> {%- endcomment -%}
+                    {%- comment -%} <qdt:DateTimeString format="102">20180204</qdt:DateTimeString> {%- endcomment -%}
+                {%- comment -%} </ram:FormattedIssueDateTime>                 {%- endcomment -%}
+            {%- comment -%} </ram:InvoiceReferencedDocument> {%- endcomment -%}
+        </ram:ApplicableHeaderTradeSettlement>
+    </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>

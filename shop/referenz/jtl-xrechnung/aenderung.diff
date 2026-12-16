@@ -1,0 +1,144 @@
+--- xrechnung_3_0_cii_body_original_2026-12-15.liquid	2026-12-15 12:35:36
++++ xrechnung_3_0_cii_body_vorschlag.liquid	2026-12-15 12:36:02
+@@ -1,5 +1,6 @@
+ <?xml version='1.0' encoding='UTF-8' ?>
+ {%- comment -%} Stand: 10.02.2025 - 09:29:00 Uhr {%- endcomment -%}
++{%- comment -%} Meesenburg 15.12.2026: (1) USt-IdNr. ohne Leerzeichen (BR-CO-09), (2) Positionsbetraege auf 2 Stellen (BR-DEC-23), (3) negative Artikelpositionen (Sonder-/Haendlerrabatt) als Nachlass (fehlten ganz), (4) Rundungsausgleich je Steuersatz bis 10 Cent (BR-S-08, BR-CO-13). Analyse sise-docs/shop/analyse/32 {%- endcomment -%}
+ <rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+                           xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+                           xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
+@@ -340,12 +341,14 @@
+                     {%- comment -%} Gesamtbetrag netto (auf Positionsebene) {%- endcomment -%}
+                     {%- comment -%} Der Gesamtbetrag der Rechnungsposition. Dies ist der Betrag ohne Umsatzsteuer, aber einschließlich aller für die Rechnungsposition geltenden Nachlässe und Abgaben sowie sonstiger anfallender Steuern. {%- endcomment -%}
+                     {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' or Report.ExemptFromVAT == 'IGL' or Report.ExemptFromVAT == 'ReverseCharge' -%}
+-                    <ram:LineTotalAmount>{{ position.TotalGrossPrice | Nummer : '0.0000', 'en-US' }}</ram:LineTotalAmount>
+-                    {%- assign sumOfInvoiceineNetAmountBT131 = position.TotalGrossPrice | Plus : sumOfInvoiceineNetAmountBT131 -%}
++                    {%- assign lineTotalBT131 = position.TotalGrossPrice | Round: 2 -%}
++                    <ram:LineTotalAmount>{{ lineTotalBT131 | Nummer : '0.00', 'en-US' }}</ram:LineTotalAmount>
++                    {%- assign sumOfInvoiceineNetAmountBT131 = lineTotalBT131 | Plus : sumOfInvoiceineNetAmountBT131 -%}
+                     {%- endif -%}
+                     {%- if Report.ExemptFromVAT == '' -%}
+-                    <ram:LineTotalAmount>{{ position.TotalNetPrice | Nummer : '0.0000', 'en-US' }}</ram:LineTotalAmount>
+-                    {%- assign sumOfInvoiceineNetAmountBT131 =  position.TotalNetPrice | Plus : sumOfInvoiceineNetAmountBT131-%}
++                    {%- assign lineTotalBT131 = position.TotalNetPrice | Round: 2 -%}
++                    <ram:LineTotalAmount>{{ lineTotalBT131 | Nummer : '0.00', 'en-US' }}</ram:LineTotalAmount>
++                    {%- assign sumOfInvoiceineNetAmountBT131 = lineTotalBT131 | Plus : sumOfInvoiceineNetAmountBT131 -%}
+                     {%- endif -%}
+                 </ram:SpecifiedTradeSettlementLineMonetarySummation>
+ {%- comment -%}
+@@ -480,7 +483,7 @@
+                 {%- comment -%} BT-31 [0..1]{%- endcomment -%}
+                 {%- comment -%} Angeben wenn nicht bereits in BG-11 {%- endcomment -%}
+                 <ram:SpecifiedTaxRegistration>
+-                    <ram:ID schemeID="VA">{{ Report.ValueAddedTaxId }}</ram:ID>
++                    <ram:ID schemeID="VA">{{ Report.ValueAddedTaxId | Replace: " ", "" }}</ram:ID>
+                 </ram:SpecifiedTaxRegistration>
+                 {%- else -%}
+                 {%- comment -%} BT-32 [0..1]{%- endcomment -%}
+@@ -898,7 +901,7 @@
+             {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+             {%- for position in Report.InvoicePosition -%}
+             {%- if  position.NetPricePerUnit < 0 -%}
+-            {%- assign NetPricePerUnit = position.NetPricePerUnit | Times: -1 %}
++            {%- assign NetPricePerUnit = position.TotalNetPrice | Times: -1 | Round: 2 -%}
+                 {%- comment -%} Umsatzsteuerkennzeichen für Rabatte und Gutscheine {%- endcomment -%}
+                 {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' -%}
+                 {%- assign categoryCode = 'G'-%}
+@@ -981,8 +984,8 @@
+                         <ram:RateApplicablePercent>{{ position.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
+                     </ram:CategoryTradeTax>
+                 </ram:SpecifiedTradeAllowanceCharge>
+-                {%- elsif  position.PositionType == '' -%}
+-                {%- comment -%} Freiposition mit negativem Wert {%- endcomment -%}
++                {%- elsif  position.PositionType == '' or position.PositionType == 'Item' -%}
++                {%- comment -%} Freiposition oder Artikel (z. B. Sonderrabatt) mit negativem Wert {%- endcomment -%}
+                 <ram:SpecifiedTradeAllowanceCharge>
+                     <ram:ChargeIndicator>
+                         <udt:Indicator>false</udt:Indicator>
+@@ -1056,6 +1059,86 @@
+             {%- endif -%}
+             {%- endfor -%}
+             {%- comment -%} *********************************************************************************************** {%- endcomment -%}
++            {%- comment -%}      RUNDUNGSAUSGLEICH JE STEUERSATZ (Meesenburg 15.12.2026)                                    {%- endcomment -%}
++            {%- comment -%} Die Wawi bildet die Summen je Steuersatz aus ungerundeten Positionen (4 Stellen). Weicht die Summe der    {%- endcomment -%}
++            {%- comment -%} gerundeten Positionen davon ab, gleicht ein Zu- bzw. Abschlag "Rundungsdifferenz" aus. So bleiben Netto, {%- endcomment -%}
++            {%- comment -%} Steuer und Brutto gleich wie im PDF. Nur bis 10 Cent: groessere Abweichungen sind echte Fehler und        {%- endcomment -%}
++            {%- comment -%} sollen bei der Pruefung auffallen.                                                                      {%- endcomment -%}
++            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
++            {%- for totals in Report.TotalsInvoice -%}
++                {%- if Report.ExemptFromVAT == '' -%}
++                {%- assign rateBase = totals.NetPriceTotal | Round: 2 -%}
++                {%- else -%}
++                {%- assign rateBase = totals.GrossPriceTotal | Round: 2 -%}
++                {%- endif -%}
++                {%- assign rateSum = 0.00 -%}
++                {%- for position in Report.InvoicePosition -%}
++                    {%- if position.VATRate == totals.VATRate -%}
++                        {%- if position.NetPricePerUnit >= 0 -%}
++                            {%- if Report.ExemptFromVAT == '' -%}
++                            {%- assign lineValue = position.TotalNetPrice | Round: 2 -%}
++                            {%- else -%}
++                            {%- assign lineValue = position.TotalGrossPrice | Round: 2 -%}
++                            {%- endif -%}
++                            {%- assign rateSum = rateSum | Plus : lineValue -%}
++                        {%- else -%}
++                            {%- assign lineValue = position.TotalNetPrice | Times: -1 | Round: 2 -%}
++                            {%- if position.PositionType == 'Not Implemented' -%}
++                            {%- assign rateSum = rateSum | Plus : lineValue -%}
++                            {%- elsif position.PositionType == 'SinglePurposeVoucherRedemption' or position.PositionType == 'Coupon' or position.PositionType == '' or position.PositionType == 'Item' -%}
++                            {%- assign rateSum = rateSum | Minus : lineValue -%}
++                            {%- endif -%}
++                        {%- endif -%}
++                    {%- endif -%}
++                {%- endfor -%}
++                {%- assign roundingDiff = rateBase | Minus : rateSum | Round: 2 -%}
++                {%- if Report.ExemptFromVAT == 'ExemptFromVATnotEU' -%}
++                {%- assign categoryCode = 'G'-%}
++                {%- elsif Report.ExemptFromVAT == 'IGL' -%}
++                {%- assign categoryCode = 'K'-%}
++                {%- elsif Report.ExemptFromVAT == 'ReverseCharge' -%}
++                {%- assign categoryCode = 'AE'-%}
++                {%- elsif totals.VATRate == 0 -%}
++                {%- assign categoryCode = 'Z'-%}
++                {%- else -%}
++                {%- assign categoryCode = 'S'-%}
++                {%- endif -%}
++                {%- if roundingDiff > 0 and roundingDiff <= 0.10 -%}
++                {%- assign roundingAmount = roundingDiff -%}
++                <ram:SpecifiedTradeAllowanceCharge>
++                    <ram:ChargeIndicator>
++                        <udt:Indicator>true</udt:Indicator>
++                    </ram:ChargeIndicator>
++                    {%- assign sumOfInvoiceineNetAmountBT99 = roundingAmount | Plus : sumOfInvoiceineNetAmountBT99 -%}
++                    <ram:ActualAmount>{{ roundingAmount | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
++                    <ram:ReasonCode>ZZZ</ram:ReasonCode>
++                    <ram:Reason>Rundungsdifferenz</ram:Reason>
++                    <ram:CategoryTradeTax>
++                        <ram:TypeCode>VAT</ram:TypeCode>
++                        <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
++                        <ram:RateApplicablePercent>{{ totals.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
++                    </ram:CategoryTradeTax>
++                </ram:SpecifiedTradeAllowanceCharge>
++                {%- elsif roundingDiff < 0 and roundingDiff >= -0.10 -%}
++                {%- assign roundingAmount = roundingDiff | Times: -1 -%}
++                <ram:SpecifiedTradeAllowanceCharge>
++                    <ram:ChargeIndicator>
++                        <udt:Indicator>false</udt:Indicator>
++                    </ram:ChargeIndicator>
++                    {%- assign sumOfInvoiceineNetAmountBT92 = roundingAmount | Plus : sumOfInvoiceineNetAmountBT92 -%}
++                    <ram:ActualAmount>{{ roundingAmount | Nummer : '0.00', 'en-US' }}</ram:ActualAmount>
++                    <ram:ReasonCode>95</ram:ReasonCode>
++                    <ram:Reason>Rundungsdifferenz</ram:Reason>
++                    <ram:CategoryTradeTax>
++                        <ram:TypeCode>VAT</ram:TypeCode>
++                        <ram:CategoryCode>{{ categoryCode }}</ram:CategoryCode>
++                        <ram:RateApplicablePercent>{{ totals.VATRate | Nummer : '0.00', 'en-US' }}</ram:RateApplicablePercent>
++                    </ram:CategoryTradeTax>
++                </ram:SpecifiedTradeAllowanceCharge>
++                {%- endif -%}
++            {%- endfor -%}
++            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
++            {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+             {%- comment -%}                             ZAHLUNGSBEDINGUNGEN                                                 {%- endcomment -%}
+             {%- comment -%} *********************************************************************************************** {%- endcomment -%}
+             <ram:SpecifiedTradePaymentTerms>
