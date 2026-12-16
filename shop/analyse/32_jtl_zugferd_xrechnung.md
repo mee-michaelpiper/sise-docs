@@ -105,3 +105,25 @@ Dateien in `referenz/jtl-xrechnung/`: Original, Vorschlag, `aenderung.diff`.
 - https://forum.jtl-software.de/threads/xrechnung-validieren.249995/ – #12 Vorlagenblock, Prüfung in der Wawi unter „Verkauf“, WAWI-80914
 - https://forum.jtl-software.de/threads/xrechnung-zugferd-die-fuenf-fehler-die-fast-immer-durchfallen-und-was-die-meldung-bedeutet.249845/ – #18 dieselbe Fehlerkombination mit 1.11.9, ohne Antwort; `fx:Version` leer (WAWI-86919, abgewiesen)
 - JTL-FAQ (nicht gelesen): https://guide.jtl-software.com/jtl-wawi/verkauf/faq-zu-e-rechnungen-in-jtl-wawi/
+
+## Test 16.12.2026: Rechnung 17041964 noch mit alter Vorlage
+
+Michael hat am 16.12. den Vorschlag als neue Vorlage angelegt: kVorlage 1387 (`zugferd/template/xml`, 09:06) mit Eintrag 1388 im Vorlagenset 56 (08:59). Inhaltlich identisch mit `xrechnung_3_0_cii_body_vorschlag.liquid`, nur die Kopfkommentare unterscheiden sich (per Diff geprüft).
+
+Rechnung 17041964 (erstellt 16.12. 11:12, PayPal, JTL-Shop) enthält im PDF `xrechnung.xml`, die **aus der alten Vorlage 1385** stammt:
+- `LineTotalAmount` mit 4 Stellen (120.5462), Kopf 120.55 → BR-DEC-23, BR-CO-10, BR-S-08 wie vorher;
+- BT-19 `ReceivableSpecifiedTradeAccountingAccount` = 0 (Original Z. 1179).
+
+Ursache: Im Vorlagenset 56 stehen jetzt **zwei** XRechnung-Einträge (1386 → alte 1385, 1388 → neue 1387). Fürs Einbetten ins PDF nimmt die Wawi weiter die alte. Lösung: In der Wawi den neuen Eintrag als Standard setzen oder den alten deaktivieren bzw. entfernen; danach die Rechnung neu ausgeben und erneut prüfen.
+
+Erledigt: Die USt-IdNr. der Firma 6 ist jetzt ohne Leerzeichen (`tFirmaUStIdNr`: 11 Zeichen), BR-CO-09 ist damit unabhängig von der Vorlage behoben.
+
+Weitere Punkte in der XML (beide Vorlagen gleich, keine gemeldeten Fehler):
+
+| Punkt | Ursache | Lösung |
+|---|---|---|
+| Zahlungsart Code 57 („Dauerauftrag“) mit unserer IBAN, obwohl per PayPal bezahlt (fällig 0,00) | Vorlage Z. 763 fest `57` mit Firmen-IBAN | Bei bezahlten Rechnungen unkritisch; sauberer: Code je Zahlungsart (58 Überweisung, 68 Online-Zahlung) |
+| BT-85 Kontoinhaber = Bankname („Nord Ostsee Sparkasse“) | Z. 775 `Report.Company.BankName` | Firmenname einsetzen |
+| IBAN doppelt in `IBANID` und `ProprietaryID` | Z. 773/777 | `ProprietaryID` weglassen |
+| BT-19 Buchungsreferenz „0“ | Z. 1179 | Element weglassen, wenn leer/0 |
+| BT-10 Käuferreferenz mit Leerzeichen vor dem Wert | Zeilenumbruch vor `<![CDATA[` (Z. 418) | `{%- -%}` bzw. Umbruch entfernen |

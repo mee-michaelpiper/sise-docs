@@ -85,6 +85,38 @@ REST-Aufrufe je Monat: Jan 3,2 Mio., Feb 2,9 Mio., Mär 0,9 Mio., Apr 1,3 Mio., 
 | T-10 | Einspielen braucht trotzdem kurz die volle Größe (54 GB + Log) | SQL Server stellt immer die ganze Datei wieder her, Leeren geht erst danach | **Zwischenschritt auf einem Rechner mit Platz:** dort einspielen, Protokoll leeren, verkleinern, neu sichern (mit Komprimierung) → kleine `.bak` (geschätzt 3–5 GB) auf c22910 einspielen. Möglichkeiten: (a) auf c10330 als zweite DB `eazybusiness_kopie` (Live-Server, braucht OK und freien Platz dort, nicht geprüft), (b) eine kurzzeitige Azure-VM mit SQL Server Developer, (c) lokal im Container (Produktivdaten auf dem Notebook, DSGVO: eher nein) |
 | T-11 | REST-Protokoll ist **Beweismittel** (IP, Pfad, App, Zeit je Aufruf seit 13.01.2026, also auch über den Vorfallzeitraum) | – | **Auf Live nicht löschen**, bevor es gesichert und ausgewertet ist: Juni-Spitze, App 32, fremde IPs. Danach auf Live eine Aufbewahrungsfrist klären (bei JTL nachfragen, ob es eine Einstellung gibt). Sonst wächst die DB um ca. 1 GB je Woche und jede Sicherung wird unnötig groß |
 
+## Schnellster Weg nach Plattenerweiterung (16.12.2026)
+- SSH auf c22910 (Port 50022 über node1) war am 16.12. **zu**, RDP offen → vermutlich Neustart nach der Plattenerweiterung, sshd nicht gestartet (nicht geprüft).
+- `tRestApiRequestLog` hat nur einen **ausgehenden** Fremdschlüssel (auf `tRestApiRegistrationRequest`), wird von nichts referenziert → `TRUNCATE` geht (Live gelesen 16.12.). Live: Kompatibilität 160, Recovery FULL.
+- Skript: `~/repos/tools/jtl-tools/siseshop/sql/03_testkopie_einspielen.sql` (Einspielen mit MOVE auf das neue Laufwerk, RECOVERY SIMPLE, TRUNCATE, SHRINK, Server-Sperre auf c22910).
+- Reihenfolge: Edition Developer (sonst Abbruch bei 10 GB) → `.bak` komprimiert erzeugen und kopieren → Wawi-Clients/Worker/JtlDbReader aus → Skript → Wawi 1.11.9 installieren → Wawi öffnen und Abschaltliste.
+
+## Stand c22910 vor dem Einspielen (16.12.2026, per SSH gelesen)
+- SSH ging nicht: Windows-Regel `OpenSSH-Server-In-TCP` stand wieder auf **Port 22, Remote Any** (Ursache unbekannt, vermutlich Update/Paketwechsel). Von M. Piper zurückgesetzt auf 50022 + nur node1 (wie `jtl-ssh/02_c22910_admin_ssh.ps1`). Bei Ausfall zuerst diese Regel prüfen.
+- C: 200 GB, 144,7 GB frei. SQL **Developer Edition** 16.0.4275.2 (Upgrade erledigt). Wawi noch **1.10.12**.
+- `JtlDbReader` deaktiviert, SQL-Agent deaktiviert, keine Wawi-Prozesse, nur Sitzung `mpiper`.
+- SQL-Backup-Ordner leer (die 4 alten Backups von 2025 sind weg; ob vorher gesichert, offen).
+- Live-Sicherung über das JTL-Datenbank-Tool: 55 GB unkomprimiert, mit 7-Zip „Normal“ ca. 62 % (ca. 34 GB).
+- `C22910\mpiper` ist seit 16.12.2026 **sysadmin** (Windows-Anmeldung, `sqlcmd -E` per SSH). Einzige Benutzer-DB: `eazybusiness` (8,1 GB, FULL, Kompatibilität 160).
+
+- 16.12.: **Wawi 1.11.9** installiert (alle Programme 1.11.9.0, `JTL-Wawi.exe` der alten Oberfläche gibt es nicht mehr, nur `JTL-SharpWawi.exe`). Weiterhin kein JTL-Dienst, keine geplante Aufgabe, kein Autostart. `JtlDbReader` und SQL-Agent deaktiviert.
+- 16.12.: **Alte Test-DB gesichert** (Stand DB 1.10.12.0): `MSSQL\Backup\eazybusiness_test_alt_vor_livekopie_20261216.bak`, 3,97 GB, COPY_ONLY + COMPRESSION + CHECKSUM, VERIFYONLY gültig. Löschen, sobald die Live-Kopie läuft (M. Piper).
+- Alte Test-Backups von 2025 hat M. Piper gelöscht; für die Beweissicherung nicht nötig (Entscheidung 16.12.2026).
+
+- 16.12. **Live-Kopie eingespielt** (per SSH als `C22910\mpiper`, sysadmin): Sicherung aus dem JTL-Datenbank-Tool (`eazybusiness_1-11-9-0_20261216015506_….bak`, 57,9 GB, Live 15:11 Uhr), mit 7-Zip „Normal“ auf 6,9 GB gepackt, per `scp -3` c10330 → c22910 in 10 min (SHA256 auf beiden Seiten gleich), entpackt. RESTORE 17:23–17:24 (28 s), Version **1.11.9.0**, RECOVERY SIMPLE, `tRestApiRequestLog` geleert, Daten 9,0 GB (7,4 GB belegt), Log 1,1 GB. 54.690 Aufträge, letzter 16.12.2026 14:51. Frei auf C: danach 79,6 GB.
+- Offen: Abschaltliste unten vor dem ersten Arbeiten in der Wawi; Aufräumen der Dateien `C:\tmp\*.bak/*.7z` auf c22910 **und c10330** (Produktivdaten); alte Test-Sicherung löschen, wenn die Kopie läuft.
+
+## Was in der Kopie tatsächlich eingerichtet ist (16.12.2026, Test-DB gelesen, ohne Zugangsdaten)
+| Bereich | Stand | Risiko auf Test | Maßnahme |
+|---|---|---|---|
+| Onlineshop (`tShop`) | 1 Shop: kShop 5 „sicherheit.meesenburg.com“ → `https://sicherheit.meesenburg.com` (= node1, Python-Backend), nicht gesperrt | Abgleich schreibt Bestand/Artikel nach node1 bzw. holt Aufträge | URL ungültig machen oder Shop sperren |
+| E-Mail (`tEMailEinstellung`) | 1 SMTP-Konto (externer Mailserver, Port 465) | Workflows/Versand mailen echte Kunden an | SMTP-Server ungültig machen |
+| Workflows (`tWorkflow`) | 12, u. a. „Rechnung mailen [goe-bl]“, „Rechnung erstellen [goe-bl]“, „Versand & Rechnung erstellen“; 8 mit Zeitplan | Zeitgesteuerte laufen nur über den Worker (läuft nicht); Ereignis-Workflows feuern beim Arbeiten im Client | mit kaputtem SMTP harmlos; bei Bedarf löschen |
+| Zahlungsabgleich | 2 Module eingerichtet | holt Umsätze nur beim manuellen Abgleich/Worker | nicht ausführen |
+| REST-App | 1 abgeschlossene Registrierung: **`kBenutzerApp 32` = `icsWebshop/v1`** (13.01.2026, IP 79.200.133.76) – das ist die App mit 280 Aufrufen/min auf Live (T-9) | REST-Dienst auf Test nicht installiert | – |
+| Marktplätze/SCX, Ticket-Postfächer, Versand-Plattformen, DATEV | nichts eingerichtet | – | – |
+| JTL-Worker (`tWorkerInfo`) | alle Optionen 0, kein Dienst | – | Worker-Programm nicht starten |
+
 ## Abgleiche nach dem Einspielen sicher aus (Nachtrag 09.12.2026)
 **Gibt es eine Automatik zum Entfernen?** In der JTL-Doku nicht. Dort steht nur die Anweisung, die Konfiguration „zu entfernen“, ohne Werkzeug. Ein „Mandant kopieren“ oder „Testmandant“ beschreibt JTL nicht. Ein eigenes SQL-Skript ist möglich. Tabellen- und Spaltennamen müssen vorher lesend gegen das Schema geprüft werden (noch nicht gemacht).
 
